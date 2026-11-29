@@ -1,0 +1,4 @@
+- [x] Improve overlay image downloads and sharing fallbacks for web browsers.
+- [x] Keep overlay actions reachable on small screens.
+- [x] Verify isolated overlay downloads, sharing and dismissal in Chromium.
+- [ ] Verify automatic overlay delivery with a signed-in account — blocked because the user-managed authentication service cannot supply a test session.
