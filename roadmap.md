@@ -4,4 +4,4 @@
 - [ ] Verify automatic overlay delivery with a signed-in account — blocked because the user-managed authentication service cannot supply a test session.
 - [x] Make registration prominent and remove the overlapping return panel on the access page.
 - [x] Verify access-page navigation on desktop and mobile.
-- [ ] Publish the requested web changes.
+- [x] Request publication of the web changes at the connected domain; deployment was scheduled.
