@@ -2,3 +2,6 @@
 - [x] Keep overlay actions reachable on small screens.
 - [x] Verify isolated overlay downloads, sharing and dismissal in Chromium.
 - [ ] Verify automatic overlay delivery with a signed-in account — blocked because the user-managed authentication service cannot supply a test session.
+- [x] Make registration prominent and remove the overlapping return panel on the access page.
+- [x] Verify access-page navigation on desktop and mobile.
+- [ ] Publish the requested web changes.
