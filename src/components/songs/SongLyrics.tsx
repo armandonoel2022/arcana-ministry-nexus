@@ -1,21 +1,27 @@
-
 import React, { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { FileText, Music, User, Key, Clock, Star, Youtube, MonitorPlay, Highlighter } from "lucide-react";
+import { Slider } from "@/components/ui/slider";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  FileText, Music, Clock, Youtube, MonitorPlay, Mic, SlidersHorizontal,
+  MoreVertical, Pencil, Trash2, Minus, Plus,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { openExternalUrl } from "@/utils/openExternal";
 import YouTubePlayerModal from "./YouTubePlayerModal";
 import TeleprompterView from "./TeleprompterView";
 import LyricsHighlightEditor from "./LyricsHighlightEditor";
+import EditSongDialog from "./EditSongDialog";
 import { getLineStyle, parseFormat } from "./lyricsFormat";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import { resolveAssetUrl } from "@/utils/assetUrl";
-
+import { formatTempo, transposeKey } from "@/lib/songs";
 
 interface Song {
   id: string;
@@ -42,23 +48,43 @@ interface Song {
 interface SongLyricsProps {
   songId: string;
   children: React.ReactNode;
+  /** Whether edit actions are offered; defaults to the signed-in user's administrator role. */
+  canManage?: boolean;
+  onDelete?: () => void;
 }
 
-const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children }) => {
+const FONT_SIZE_KEY = 'arcana_lyrics_font_size';
+const MIN_FONT = 14;
+const MAX_FONT = 30;
+
+const readFontSize = () => {
+  try {
+    const saved = Number(localStorage.getItem(FONT_SIZE_KEY));
+    if (saved >= MIN_FONT && saved <= MAX_FONT) return saved;
+  } catch {
+    // Storage unavailable: use the default size.
+  }
+  return 16;
+};
+
+const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children, canManage, onDelete }) => {
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [song, setSong] = useState<Song | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [showTeleprompter, setShowTeleprompter] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [fontSize, setFontSize] = useState(readFontSize);
+  const [semitones, setSemitones] = useState(0);
   const { isAdmin } = usePermissions();
+  const manage = canManage ?? isAdmin;
 
   const hasLyrics = !!song?.lyrics && song.lyrics.trim() !== '' && song.lyrics.trim().toLowerCase() !== 'pendiente';
 
-  
-
   const loadSongDetails = async () => {
     if (!open) return;
-    
+
     setIsLoading(true);
     try {
       const { data, error } = await supabase
@@ -78,28 +104,17 @@ const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children }) => {
   };
 
   useEffect(() => {
+    setSemitones(0);
     loadSongDetails();
   }, [open, songId]);
 
-  const getDifficultyLabel = (level?: number) => {
-    const labels = {
-      1: 'Muy Fácil',
-      2: 'Fácil',
-      3: 'Intermedio', 
-      4: 'Difícil',
-      5: 'Muy Difícil'
-    };
-    return labels[level as keyof typeof labels] || 'N/A';
-  };
-
-  const getDifficultyColor = (level?: number) => {
-    switch (level) {
-      case 1: return 'bg-green-100 text-green-800';
-      case 2: return 'bg-blue-100 text-blue-800';
-      case 3: return 'bg-yellow-100 text-yellow-800';
-      case 4: return 'bg-orange-100 text-orange-800';
-      case 5: return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
+  const changeFontSize = (value: number) => {
+    const next = Math.max(MIN_FONT, Math.min(MAX_FONT, value));
+    setFontSize(next);
+    try {
+      localStorage.setItem(FONT_SIZE_KEY, String(next));
+    } catch {
+      // Storage unavailable: the size still applies to this view.
     }
   };
 
@@ -107,7 +122,7 @@ const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children }) => {
     if (!lyrics) return null;
     const fmt = parseFormat(song?.lyrics_format);
     return lyrics.split('\n').map((line, index) => (
-      <div key={index} className={line.trim() === '' ? 'h-4' : 'leading-relaxed'}>
+      <div key={index} className={line.trim() === '' ? 'h-[1em]' : ''}>
         {line.trim() === '' ? '\u00A0' : (
           <span style={getLineStyle(fmt.lines?.[String(index)])}>{line}</span>
         )}
@@ -115,205 +130,217 @@ const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children }) => {
     ));
   };
 
-
+  const tempo = song ? formatTempo(song.bpm, song.tempo) : null;
+  const currentKey = song?.key_signature ? transposeKey(song.key_signature, semitones) : null;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {children}
       </DialogTrigger>
-      <DialogContent className="max-w-4xl max-h-[85vh] overflow-hidden">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <FileText className="w-5 h-5" />
-            Detalles de la Canción
-          </DialogTitle>
+      <DialogContent className="max-w-2xl w-[calc(100vw-1.5rem)] max-h-[90vh] p-0 gap-0 flex flex-col overflow-hidden">
+        <DialogHeader className="px-4 sm:px-6 py-4 border-b text-left">
+          <DialogTitle className="text-lg">Detalles de la Canción</DialogTitle>
         </DialogHeader>
 
         {isLoading ? (
           <div className="flex items-center justify-center h-64">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
           </div>
         ) : song ? (
-          (
-            // Main View with Song Details
-            <ScrollArea className="max-h-[calc(85vh-100px)]">
-              <div className="space-y-6 pr-4">
-                {/* Song Header with Cover */}
-                <Card className="overflow-hidden rounded-xl border-2">
-                  <div className="flex flex-col md:flex-row gap-6 p-6">
-                    {/* Cover Image */}
-                    {song.cover_image_url && (
-                      <div className="flex-shrink-0">
-                        <img 
-                          src={resolveAssetUrl(song.cover_image_url)} 
-                          alt={song.title}
-                          className="w-full md:w-48 h-48 object-cover rounded-lg shadow-lg"
-                        />
-                      </div>
-                    )}
-                    
-                    {/* Song Info */}
-                    <div className="flex-1 space-y-4">
-                      <div>
-                        <h3 className="text-3xl font-bold mb-2">{song.title}</h3>
-                        {song.artist && (
-                          <div className="flex items-center text-muted-foreground">
-                            <User className="w-4 h-4 mr-2" />
-                            {song.artist}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Streaming Links */}
-                      <div className="flex flex-wrap gap-3">
-                        {song.youtube_link && (
-                          <YouTubePlayerModal
-                            url={song.youtube_link}
-                            songTitle={song.title}
-                            trigger={
-                              <Button className="bg-red-600 hover:bg-red-700 text-white rounded-full px-6">
-                                <Youtube className="w-5 h-5 mr-2" />
-                                YouTube
-                              </Button>
-                            }
-                          />
-                        )}
-                        {song.spotify_link && (
-                          <Button
-                            onClick={() => openExternalUrl(song.spotify_link!)}
-                            className="bg-green-600 hover:bg-green-700 text-white rounded-full px-6"
-                          >
-                            <Music className="w-5 h-5 mr-2" />
-                            Spotify
-                          </Button>
-                        )}
-                        {song.sheet_music_url && (
-                          <Button
-                            variant="outline"
-                            onClick={() => openExternalUrl(song.sheet_music_url!)}
-                            className="rounded-full px-6"
-                          >
-                            <FileText className="w-5 h-5 mr-2" />
-                            Partitura
-                          </Button>
-                        )}
-                        {hasLyrics && (
-                          <Button
-                            onClick={() => setShowTeleprompter(true)}
-                            className="rounded-full px-6"
-                          >
-                            <MonitorPlay className="w-5 h-5 mr-2" />
-                            Teleprompter
-                          </Button>
-                        )}
-                        {hasLyrics && isAdmin && (
-                          <Button
-                            variant="outline"
-                            onClick={() => setShowEditor(true)}
-                            className="rounded-full px-6"
-                          >
-                            <Highlighter className="w-5 h-5 mr-2" />
-                            Destacar coros
-                          </Button>
-                        )}
-                      </div>
-
-
-                      {/* Song Details Grid */}
-                      <div className="grid grid-cols-2 gap-4 pt-2">
-                        {song.genre && (
-                          <div>
-                            <div className="text-xs text-muted-foreground mb-1">Género</div>
-                            <Badge variant="secondary" className="rounded-full">{song.genre}</Badge>
-                          </div>
-                        )}
-                        {song.tempo && (
-                          <div>
-                            <div className="text-xs text-muted-foreground mb-1">Tempo</div>
-                            <div className="flex items-center font-medium">
-                              <Clock className="w-3 h-3 mr-1" />
-                              {song.tempo}
-                            </div>
-                          </div>
-                        )}
-                        {song.key_signature && (
-                          <div>
-                            <div className="text-xs text-muted-foreground mb-1">Tonalidad</div>
-                            <div className="flex items-center font-medium">
-                              <Key className="w-3 h-3 mr-1" />
-                              {song.key_signature}
-                            </div>
-                          </div>
-                        )}
-                        {song.difficulty_level && (
-                          <div>
-                            <div className="text-xs text-muted-foreground mb-1">Dificultad</div>
-                            <Badge className={`${getDifficultyColor(song.difficulty_level)} rounded-full`}>
-                              {getDifficultyLabel(song.difficulty_level)}
-                            </Badge>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Tags */}
-                      {song.tags && song.tags.length > 0 && (
-                        <div>
-                          <div className="text-xs text-muted-foreground mb-2">Etiquetas</div>
-                          <div className="flex flex-wrap gap-2">
-                            {song.tags.map((tag, index) => (
-                              <Badge key={index} variant="outline" className="text-xs rounded-full">
-                                #{tag}
-                              </Badge>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Usage Stats */}
-                      {(song.usage_count || song.last_used_date) && (
-                        <div className="flex items-center gap-4 text-sm text-muted-foreground pt-2 border-t">
-                          {song.usage_count && (
-                            <div className="flex items-center">
-                              <Star className="w-4 h-4 mr-1 fill-yellow-400 text-yellow-400" />
-                              Usada {song.usage_count} veces
-                            </div>
-                          )}
-                          {song.last_used_date && (
-                            <div>
-                              Última vez: {new Date(song.last_used_date).toLocaleDateString('es-ES')}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
+          <>
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
+              {/* Cabecera */}
+              <div className="flex items-start gap-3 sm:gap-4">
+                {song.cover_image_url ? (
+                  <img
+                    src={resolveAssetUrl(song.cover_image_url)}
+                    alt=""
+                    className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover shadow-md flex-shrink-0"
+                  />
+                ) : (
+                  <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-secondary flex items-center justify-center flex-shrink-0">
+                    <Music className="w-8 h-8 text-primary/50" />
                   </div>
-                </Card>
-
-                {/* Letra */}
-                <Card className="rounded-xl">
-                  <CardContent className="p-6">
-                    <div className="flex items-center gap-2 mb-4">
-                      <FileText className="w-4 h-4 text-muted-foreground" />
-                      <span className="font-semibold">Letra</span>
-                    </div>
-                    {song.lyrics && song.lyrics.trim() !== '' && song.lyrics.trim().toLowerCase() !== 'pendiente' ? (
-                      <div className="rounded-lg border p-4 whitespace-pre-line text-sm leading-relaxed">
-                        {formatLyrics(song.lyrics)}
-                      </div>
-                    ) : (
-                      <div className="text-center text-muted-foreground py-8 border rounded-lg">
-                        Pendiente
-                      </div>
-                    )}
-
-                  </CardContent>
-                </Card>
+                )}
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-xl sm:text-3xl font-extrabold uppercase leading-tight break-words">
+                    {song.title}
+                  </h3>
+                  {song.artist && (
+                    <p className="text-sm sm:text-lg text-muted-foreground break-words mt-1">{song.artist}</p>
+                  )}
+                </div>
+                {manage && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-9 w-9 flex-shrink-0" aria-label="Más acciones">
+                        <MoreVertical className="w-4 h-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                        <Pencil className="w-4 h-4 mr-2" />
+                        Editar
+                      </DropdownMenuItem>
+                      {onDelete && (
+                        <DropdownMenuItem
+                          onSelect={() => { setOpen(false); onDelete(); }}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          <Trash2 className="w-4 h-4 mr-2" />
+                          Eliminar
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
               </div>
-            </ScrollArea>
-          )
+
+              {/* Metadatos */}
+              {(currentKey || tempo || song.genre) && (
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-lg border bg-muted/50 px-3 py-2 text-sm">
+                  {currentKey && (
+                    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                      <Clock className="w-4 h-4" />
+                      Tono: <strong className="text-foreground">{currentKey}</strong>
+                      {semitones !== 0 && <span className="text-xs">(original {song.key_signature})</span>}
+                    </span>
+                  )}
+                  {tempo && (
+                    <span className="text-muted-foreground">
+                      Tempo: <strong className="text-foreground">{tempo}</strong>
+                    </span>
+                  )}
+                  {song.genre && song.genre.trim() && (
+                    <span className="text-muted-foreground">
+                      Género: <strong className="text-foreground">{song.genre}</strong>
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Acciones */}
+              <div className="flex flex-wrap gap-2">
+                {song.youtube_link && (
+                  <YouTubePlayerModal
+                    url={song.youtube_link}
+                    songTitle={song.title}
+                    trigger={
+                      <Button className="rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                        <Youtube className="w-4 h-4 mr-2" />
+                        YouTube
+                      </Button>
+                    }
+                  />
+                )}
+                {hasLyrics && (
+                  <Button onClick={() => setShowTeleprompter(true)} className="rounded-lg">
+                    <MonitorPlay className="w-4 h-4 mr-2" />
+                    Teleprompter
+                  </Button>
+                )}
+                {hasLyrics && manage && (
+                  <Button variant="secondary" onClick={() => setShowEditor(true)} className="rounded-lg">
+                    <Mic className="w-4 h-4 mr-2" />
+                    Destacar Coros
+                  </Button>
+                )}
+                {song.spotify_link && (
+                  <Button variant="outline" onClick={() => openExternalUrl(song.spotify_link!)} className="rounded-lg">
+                    <Music className="w-4 h-4 mr-2" />
+                    Spotify
+                  </Button>
+                )}
+                {song.sheet_music_url && (
+                  <Button variant="outline" onClick={() => openExternalUrl(song.sheet_music_url!)} className="rounded-lg">
+                    <FileText className="w-4 h-4 mr-2" />
+                    Partitura
+                  </Button>
+                )}
+              </div>
+
+              {/* Letra */}
+              <section>
+                <h4 className="text-sm font-bold tracking-wide mb-2">LETRA (MAYÚSCULAS)</h4>
+                {hasLyrics ? (
+                  <div
+                    className="rounded-xl border bg-muted/30 px-4 sm:px-8 py-4 uppercase leading-relaxed break-words text-foreground"
+                    style={{ fontSize }}
+                  >
+                    {formatLyrics(song.lyrics)}
+                  </div>
+                ) : (
+                  <div className="text-center text-muted-foreground py-8 border rounded-xl">
+                    Pendiente
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Controles */}
+            <div className="border-t bg-card px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex items-center gap-2 flex-1 min-w-[180px]">
+                <button
+                  type="button"
+                  className="text-sm font-semibold text-muted-foreground px-1"
+                  onClick={() => changeFontSize(fontSize - 2)}
+                  aria-label="Reducir tamaño de letra"
+                >
+                  A-
+                </button>
+                <Slider
+                  value={[fontSize]}
+                  min={MIN_FONT}
+                  max={MAX_FONT}
+                  step={1}
+                  onValueChange={([value]) => changeFontSize(value)}
+                  aria-label="Tamaño de letra"
+                  className="flex-1"
+                />
+                <button
+                  type="button"
+                  className="text-base font-semibold text-muted-foreground px-1"
+                  onClick={() => changeFontSize(fontSize + 2)}
+                  aria-label="Aumentar tamaño de letra"
+                >
+                  A+
+                </button>
+              </div>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="sm" className="rounded-lg" disabled={!song.key_signature}>
+                    <SlidersHorizontal className="w-4 h-4 mr-2" />
+                    Ajustar Tono (Transponer)
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-64 space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    Tono original: <strong className="text-foreground">{song.key_signature}</strong>
+                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <Button variant="outline" size="icon" onClick={() => setSemitones((v) => v - 1)} aria-label="Bajar medio tono">
+                      <Minus className="w-4 h-4" />
+                    </Button>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold">{currentKey}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {semitones === 0 ? 'Sin cambios' : `${semitones > 0 ? '+' : ''}${semitones} semitonos`}
+                      </div>
+                    </div>
+                    <Button variant="outline" size="icon" onClick={() => setSemitones((v) => v + 1)} aria-label="Subir medio tono">
+                      <Plus className="w-4 h-4" />
+                    </Button>
+                  </div>
+                  <Button variant="ghost" size="sm" className="w-full" onClick={() => setSemitones(0)} disabled={semitones === 0}>
+                    Volver al tono original
+                  </Button>
+                </PopoverContent>
+              </Popover>
+            </div>
+          </>
         ) : (
-          <div className="text-center text-gray-500 py-12">
+          <div className="text-center text-muted-foreground py-12">
             No se pudieron cargar los detalles de la canción
           </div>
         )}
@@ -330,7 +357,7 @@ const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children }) => {
         />
       )}
 
-      {song && (
+      {song && manage && (
         <LyricsHighlightEditor
           open={showEditor}
           onOpenChange={setShowEditor}
@@ -342,6 +369,18 @@ const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children }) => {
         />
       )}
 
+      {song && manage && (
+        <EditSongDialog
+          key={song.id}
+          song={song}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          onSongUpdated={() => {
+            loadSongDetails();
+            queryClient.invalidateQueries({ queryKey: ['songs'] });
+          }}
+        />
+      )}
     </Dialog>
   );
 };

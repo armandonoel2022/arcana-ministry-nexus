@@ -28,10 +28,19 @@ interface EditSongDialogProps {
   song: Song;
   onSongUpdated?: () => void;
   children?: React.ReactNode;
+  /** When given, the dialog is opened from outside and renders no trigger. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-const EditSongDialog: React.FC<EditSongDialogProps> = ({ song, onSongUpdated, children }) => {
-  const [open, setOpen] = useState(false);
+const EditSongDialog: React.FC<EditSongDialogProps> = ({ song, onSongUpdated, children, open: controlledOpen, onOpenChange }) => {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : internalOpen;
+  const setOpen = (value: boolean) => {
+    if (!isControlled) setInternalOpen(value);
+    onOpenChange?.(value);
+  };
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [formData, setFormData] = useState({
@@ -128,14 +137,16 @@ const EditSongDialog: React.FC<EditSongDialogProps> = ({ song, onSongUpdated, ch
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {children || (
-          <Button variant="ghost" size="sm">
-            <Edit className="w-4 h-4 mr-1" />
-            Editar
-          </Button>
-        )}
-      </DialogTrigger>
+      {!isControlled && (
+        <DialogTrigger asChild>
+          {children || (
+            <Button variant="ghost" size="sm">
+              <Edit className="w-4 h-4 mr-1" />
+              Editar
+            </Button>
+          )}
+        </DialogTrigger>
+      )}
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Editar Canción</DialogTitle>
