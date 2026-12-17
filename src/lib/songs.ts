@@ -7,10 +7,10 @@ const ROOT_INDEX: Record<string, number> = {
 /** Moves a key such as "G" or "F#m" by a number of semitones; unknown keys come back unchanged. */
 export const transposeKey = (key: string | null | undefined, semitones: number): string => {
   const value = (key || '').trim();
-  const match = value.match(/^([A-G](?:#|b)?)(.*)$/);
+  const match = value.match(/^([A-G](?:#|b)?)(m|m7|maj7|7|sus4)?$/);
   if (!match || !(match[1] in ROOT_INDEX)) return value;
   const index = (((ROOT_INDEX[match[1]] + semitones) % 12) + 12) % 12;
-  return SCALE[index] + match[2];
+  return SCALE[index] + (match[2] || '');
 };
 
 /** Edit and delete actions are offered only to administrators who are not previewing the member view. */

@@ -5,3 +5,5 @@
 - [x] Make registration prominent and remove the overlapping return panel on the access page.
 - [x] Verify access-page navigation on desktop and mobile.
 - [x] Request publication of the web changes at the connected domain; deployment was scheduled.
+- [x] Redesign the song list and song details after the reference image, with edit/delete only for administrators under a ⋮ menu.
+- [ ] Verify the redesigned repertoire as a signed-in administrator inside the app — blocked because no test session can be created for the user-managed sign-in.
