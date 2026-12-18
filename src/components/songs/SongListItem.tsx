@@ -46,6 +46,12 @@ const SongListItem: React.FC<SongListItemProps> = ({ song, canManage = false, on
     <article className="bg-card border rounded-2xl p-3 sm:p-4 shadow-sm hover:shadow-md transition-shadow">
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="flex items-start gap-3 sm:gap-4 flex-1 min-w-0">
+          <SongLyrics songId={song.id} canManage={canManage} onDelete={onDelete}>
+            <button
+              type="button"
+              aria-label={`Ver letra de ${song.title} desde la foto`}
+              className="flex-shrink-0 rounded-xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
           {song.cover_image_url ? (
             <img
               src={resolveAssetUrl(song.cover_image_url)}
@@ -58,11 +64,20 @@ const SongListItem: React.FC<SongListItemProps> = ({ song, canManage = false, on
               <Music className="w-7 h-7 text-primary/50" />
             </div>
           )}
+            </button>
+          </SongLyrics>
 
           <div className="flex-1 min-w-0 space-y-1">
             <div className="flex items-start gap-2">
               <h3 className="font-bold text-sm sm:text-base uppercase leading-snug break-words text-foreground">
-                {song.title}
+                <SongLyrics songId={song.id} canManage={canManage} onDelete={onDelete}>
+                  <button
+                    type="button"
+                    className="text-left uppercase break-words rounded-sm cursor-pointer hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    {song.title}
+                  </button>
+                </SongLyrics>
               </h3>
               <SongSelectionIndicator songId={song.id} compact={true} />
             </div>
