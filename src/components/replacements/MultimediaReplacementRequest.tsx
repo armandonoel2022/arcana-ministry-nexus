@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useMemberPhotos } from "@/hooks/useMemberPhotos";
 import { Monitor, RefreshCw, Send, Clock, CheckCircle, XCircle, AlertCircle, Calendar, Camera, Video, Projector } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -33,14 +34,14 @@ const MULTIMEDIA_STAFF: MultimediaMember[] = [
     name: "Luis Alberto Marte Batista",
     role: "director_multimedia",
     roleLabel: "Director Multimedia",
-    photo_url: ""
+    photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/91bc7304-3550-447c-848d-83059b61d5d0.jpeg"
   },
   {
     id: "camila-marte",
     name: "Camila Marie Marte Martínez",
     role: "encargado_proyeccion",
     roleLabel: "Encargada de Proyección",
-    photo_url: ""
+    photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/50842389-fa90-4b28-b905-c7314a76d824.jpeg"
   },
   {
     id: "enger-santana",
@@ -68,21 +69,21 @@ const MULTIMEDIA_STAFF: MultimediaMember[] = [
     name: "Delvin Josue Sánchez Ramírez",
     role: "encargado_streaming",
     roleLabel: "Encargado de Streaming",
-    photo_url: ""
+    photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/4bfd41a3-ae86-46b9-921a-fedb9531da31.jpg"
   },
   {
     id: "jose-henriquez",
     name: "José Ramón Henríquez Toribio",
     role: "encargado_streaming",
     roleLabel: "Encargado de Streaming",
-    photo_url: ""
+    photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/ea9e7f82-d68a-4144-bf07-503782cefda2.JPG"
   },
   {
     id: "wilton-gomez",
     name: "Wilton Gómez Portes",
     role: "camarografo",
     roleLabel: "Camarógrafo",
-    photo_url: ""
+    photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/1a48393c-7eee-47c8-9f9e-b99c3941d7bb.png"
   },
   {
     id: "harold-pinales",
@@ -128,6 +129,7 @@ const getRoleColor = (role: string) => {
 };
 
 const MultimediaReplacementRequest = () => {
+  const photoFor = useMemberPhotos();
   const [services, setServices] = useState<Service[]>([]);
   const [selectedService, setSelectedService] = useState<string>('');
   const [selectedMember, setSelectedMember] = useState<string>('');
@@ -327,7 +329,7 @@ const MultimediaReplacementRequest = () => {
                       }`}
                     >
                       <Avatar className="w-12 h-12 mx-auto mb-2">
-                        <AvatarImage src={member.photo_url} alt={member.name} />
+                        <AvatarImage src={photoFor(member.id, member.name, member.photo_url)} alt={member.name} />
                         <AvatarFallback className="text-xs">
                           {member.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
                         </AvatarFallback>
@@ -370,7 +372,7 @@ const MultimediaReplacementRequest = () => {
                       }`}
                     >
                       <Avatar className="w-12 h-12 mx-auto mb-2">
-                        <AvatarImage src={member.photo_url} alt={member.name} />
+                        <AvatarImage src={photoFor(member.id, member.name, member.photo_url)} alt={member.name} />
                         <AvatarFallback className="text-xs">
                           {member.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
                         </AvatarFallback>
@@ -413,7 +415,7 @@ const MultimediaReplacementRequest = () => {
                       }`}
                     >
                       <Avatar className="w-12 h-12 mx-auto mb-2">
-                        <AvatarImage src={member.photo_url} alt={member.name} />
+                        <AvatarImage src={photoFor(member.id, member.name, member.photo_url)} alt={member.name} />
                         <AvatarFallback className="text-xs">
                           {member.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
                         </AvatarFallback>
@@ -456,7 +458,7 @@ const MultimediaReplacementRequest = () => {
                       }`}
                     >
                       <Avatar className="w-12 h-12 mx-auto mb-2">
-                        <AvatarImage src={member.photo_url} alt={member.name} />
+                        <AvatarImage src={photoFor(member.id, member.name, member.photo_url)} alt={member.name} />
                         <AvatarFallback className="text-xs">
                           {member.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
                         </AvatarFallback>
@@ -500,7 +502,7 @@ const MultimediaReplacementRequest = () => {
                   }`}
                 >
                   <Avatar className="w-12 h-12 mx-auto mb-2">
-                    <AvatarImage src={member.photo_url} alt={member.name} />
+                    <AvatarImage src={photoFor(member.id, member.name, member.photo_url)} alt={member.name} />
                     <AvatarFallback className="text-xs">
                       {member.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
                     </AvatarFallback>

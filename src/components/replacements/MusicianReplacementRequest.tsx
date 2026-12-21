@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useMemberPhotos } from "@/hooks/useMemberPhotos";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Guitar, RefreshCw, Send, Clock, CheckCircle, XCircle, AlertCircle, AlertTriangle, Calendar, Music } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -121,6 +122,7 @@ const TRAINING_WARNINGS = [
 ];
 
 const MusicianReplacementRequest = () => {
+  const photoFor = useMemberPhotos();
   const [services, setServices] = useState<Service[]>([]);
   const [selectedService, setSelectedService] = useState<string>('');
   const [selectedMusician, setSelectedMusician] = useState<string>('');
@@ -319,7 +321,7 @@ const MusicianReplacementRequest = () => {
                   }`}
                 >
                   <Avatar className="w-14 h-14 mx-auto mb-2">
-                    <AvatarImage src={musician.photo_url} alt={musician.name} />
+                    <AvatarImage src={photoFor(musician.id, musician.name, musician.photo_url)} alt={musician.name} />
                     <AvatarFallback className="text-xs">
                       {musician.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
                     </AvatarFallback>
@@ -362,7 +364,7 @@ const MusicianReplacementRequest = () => {
                   }`}
                 >
                   <Avatar className="w-14 h-14 mx-auto mb-2">
-                    <AvatarImage src={musician.photo_url} alt={musician.name} />
+                    <AvatarImage src={photoFor(musician.id, musician.name, musician.photo_url)} alt={musician.name} />
                     <AvatarFallback className="text-xs">
                       {musician.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
                     </AvatarFallback>

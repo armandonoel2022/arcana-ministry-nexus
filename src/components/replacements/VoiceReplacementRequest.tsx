@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useMemberPhotos } from "@/hooks/useMemberPhotos";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Mic, Users, RefreshCw, Send, Clock, CheckCircle, XCircle, AlertCircle, AlertTriangle, Calendar } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -116,6 +117,7 @@ const GROUP_MEMBERS_CONFIG: Record<string, string[]> = {
 };
 
 const VoiceReplacementRequest = () => {
+  const photoFor = useMemberPhotos();
   const [services, setServices] = useState<Service[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [selectedService, setSelectedService] = useState<string>('');
@@ -467,7 +469,7 @@ const VoiceReplacementRequest = () => {
                   }`}
                 >
                   <Avatar className="w-14 h-14 mx-auto mb-2">
-                    <AvatarImage src={member.photo_url} alt={member.name} />
+                    <AvatarImage src={photoFor(member.id, member.name, member.photo_url)} alt={member.name} />
                     <AvatarFallback className="text-xs">
                       {member.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
                     </AvatarFallback>
@@ -516,7 +518,7 @@ const VoiceReplacementRequest = () => {
                   }`}
                 >
                   <Avatar className="w-14 h-14 mx-auto mb-2">
-                    <AvatarImage src={member.photo_url} alt={member.name} />
+                    <AvatarImage src={photoFor(member.id, member.name, member.photo_url)} alt={member.name} />
                     <AvatarFallback className="text-xs">
                       {member.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
                     </AvatarFallback>

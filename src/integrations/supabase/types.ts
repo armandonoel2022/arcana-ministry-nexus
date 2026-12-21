@@ -3733,6 +3733,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      get_inactive_member_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       get_spanish_month_name: { Args: { date_input: string }; Returns: string }
       get_user_roles: {
         Args: { _user_id: string }
@@ -3981,6 +3985,8 @@ export type Database = {
         | "suspension"
         | "baja_definitiva"
         | "otra"
+        | "permiso"
+        | "expulsion"
       member_group:
         | "directiva"
         | "directores_alabanza"
@@ -4247,6 +4253,8 @@ export const Constants = {
         "suspension",
         "baja_definitiva",
         "otra",
+        "permiso",
+        "expulsion",
       ],
       member_group: [
         "directiva",

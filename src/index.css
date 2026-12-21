@@ -379,3 +379,19 @@ p, h1, h2, h3, h4, h5, h6 {
     font-size: 16px !important;
   }
 }
+/* Crossfade between pages and tabs, and the song photo and title travelling into the details. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: ease;
+}
+::view-transition-group(song-cover),
+::view-transition-group(song-title) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-old(song-title),
+::view-transition-new(song-title) {
+  height: 100%;
+  width: auto;
+}

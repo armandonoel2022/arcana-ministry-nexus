@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import { resolveAssetUrl } from "@/utils/assetUrl";
 import { formatTempo, transposeKey } from "@/lib/songs";
+import { canViewTransition, runViewTransition } from "@/lib/viewTransition";
 
 interface Song {
   id: string;
@@ -48,6 +49,8 @@ interface Song {
 interface SongLyricsProps {
   songId: string;
   children: React.ReactNode;
+  /** What the list already knows about the song, shown while the full details load. */
+  preview?: Partial<Song>;
   /** Whether edit actions are offered; defaults to the signed-in user's administrator role. */
   canManage?: boolean;
   onDelete?: () => void;
@@ -67,10 +70,13 @@ const readFontSize = () => {
   return 16;
 };
 
-const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children, canManage, onDelete }) => {
+const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children, preview, canManage, onDelete }) => {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [song, setSong] = useState<Song | null>(null);
+  const [loadedSong, setSong] = useState<Song | null>(null);
+  const song = loadedSong ?? (preview?.title ? ({ ...preview, id: songId } as Song) : null);
+  const [viaTransition, setViaTransition] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [showTeleprompter, setShowTeleprompter] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
@@ -108,6 +114,39 @@ const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children, canManage, on
     loadSongDetails();
   }, [open, songId]);
 
+  // The photo and title of the card travel to their place in the details, and back when closing.
+  const nameCardParts = (on: boolean) => {
+    const card = triggerRef.current?.closest('[data-song-card]');
+    if (!card) return;
+    ([['[data-song-cover]', 'song-cover'], ['[data-song-title]', 'song-title']] as const).forEach(([selector, name]) => {
+      const part = card.querySelector<HTMLElement>(selector);
+      if (!part) return;
+      if (on) part.style.setProperty('view-transition-name', name);
+      else part.style.removeProperty('view-transition-name');
+    });
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    if (!canViewTransition()) {
+      setOpen(next);
+      return;
+    }
+    if (next) nameCardParts(true);
+    runViewTransition(
+      () => {
+        setViaTransition(true);
+        setOpen(next);
+      },
+      {
+        afterUpdate: () => {
+          if (next) nameCardParts(false);
+          else if (!document.querySelector('[data-song-detail]')) nameCardParts(true);
+        },
+        finished: () => nameCardParts(false),
+      },
+    );
+  };
+
   const changeFontSize = (value: number) => {
     const next = Math.max(MIN_FONT, Math.min(MAX_FONT, value));
     setFontSize(next);
@@ -134,16 +173,20 @@ const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children, canManage, on
   const currentKey = song?.key_signature ? transposeKey(song.key_signature, semitones) : null;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild ref={triggerRef}>
         {children}
       </DialogTrigger>
-      <DialogContent className="max-w-2xl w-[calc(100vw-1.5rem)] max-h-[90vh] p-0 gap-0 flex flex-col overflow-hidden">
+      <DialogContent
+        className={`max-w-2xl w-[calc(100vw-1.5rem)] max-h-[90vh] p-0 gap-0 flex flex-col overflow-hidden ${
+          viaTransition ? 'data-[state=open]:!animate-none data-[state=closed]:!animate-none' : ''
+        }`}
+      >
         <DialogHeader className="px-4 sm:px-6 py-4 border-b text-left">
           <DialogTitle className="text-lg">Detalles de la Canción</DialogTitle>
         </DialogHeader>
 
-        {isLoading ? (
+        {isLoading && !song ? (
           <div className="flex items-center justify-center h-64">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
           </div>
@@ -156,15 +199,24 @@ const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children, canManage, on
                   <img
                     src={resolveAssetUrl(song.cover_image_url)}
                     alt=""
+                    data-song-detail
+                    style={{ viewTransitionName: 'song-cover' } as React.CSSProperties}
                     className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover shadow-md flex-shrink-0"
                   />
                 ) : (
-                  <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-secondary flex items-center justify-center flex-shrink-0">
+                  <div
+                    data-song-detail
+                    style={{ viewTransitionName: 'song-cover' } as React.CSSProperties}
+                    className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-secondary flex items-center justify-center flex-shrink-0"
+                  >
                     <Music className="w-8 h-8 text-primary/50" />
                   </div>
                 )}
                 <div className="flex-1 min-w-0">
-                  <h3 className="text-xl sm:text-3xl font-extrabold uppercase leading-tight break-words">
+                  <h3
+                    style={{ viewTransitionName: 'song-title' } as React.CSSProperties}
+                    className="text-xl sm:text-3xl font-extrabold uppercase leading-tight break-words"
+                  >
                     {song.title}
                   </h3>
                   {song.artist && (
@@ -263,7 +315,11 @@ const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children, canManage, on
               {/* Letra */}
               <section>
                 <h4 className="text-sm font-bold tracking-wide mb-2">LETRA (MAYÚSCULAS)</h4>
-                {hasLyrics ? (
+                {!loadedSong ? (
+                  <div className="flex items-center justify-center py-10 border rounded-xl" aria-label="Cargando letra">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                  </div>
+                ) : hasLyrics ? (
                   <div
                     className="rounded-xl border bg-muted/30 px-4 sm:px-8 py-4 uppercase leading-relaxed break-words text-foreground"
                     style={{ fontSize }}
@@ -346,7 +402,7 @@ const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children, canManage, on
         )}
       </DialogContent>
 
-      {showTeleprompter && song && (
+      {showTeleprompter && loadedSong && (
         <TeleprompterView
           title={song.title}
           artist={song.artist}
@@ -357,7 +413,7 @@ const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children, canManage, on
         />
       )}
 
-      {song && manage && (
+      {loadedSong && manage && (
         <LyricsHighlightEditor
           open={showEditor}
           onOpenChange={setShowEditor}
@@ -369,7 +425,7 @@ const SongLyrics: React.FC<SongLyricsProps> = ({ songId, children, canManage, on
         />
       )}
 
-      {song && manage && (
+      {loadedSong && manage && (
         <EditSongDialog
           key={song.id}
           song={song}

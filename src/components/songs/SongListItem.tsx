@@ -43,10 +43,10 @@ const SongListItem: React.FC<SongListItemProps> = ({ song, canManage = false, on
   const tempo = formatTempo(song.bpm, song.tempo);
 
   return (
-    <article className="bg-card border rounded-2xl p-3 sm:p-4 shadow-sm hover:shadow-md transition-shadow">
+    <article data-song-card className="bg-card border rounded-2xl p-3 sm:p-4 shadow-sm hover:shadow-md transition-shadow">
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="flex items-start gap-3 sm:gap-4 flex-1 min-w-0">
-          <SongLyrics songId={song.id} canManage={canManage} onDelete={onDelete}>
+          <SongLyrics songId={song.id} preview={song} canManage={canManage} onDelete={onDelete}>
             <button
               type="button"
               aria-label={`Ver letra de ${song.title} desde la foto`}
@@ -57,10 +57,11 @@ const SongListItem: React.FC<SongListItemProps> = ({ song, canManage = false, on
               src={resolveAssetUrl(song.cover_image_url)}
               alt=""
               loading="lazy"
+              data-song-cover
               className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover flex-shrink-0"
             />
           ) : (
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-secondary flex items-center justify-center flex-shrink-0">
+            <div data-song-cover className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-secondary flex items-center justify-center flex-shrink-0">
               <Music className="w-7 h-7 text-primary/50" />
             </div>
           )}
@@ -69,8 +70,8 @@ const SongListItem: React.FC<SongListItemProps> = ({ song, canManage = false, on
 
           <div className="flex-1 min-w-0 space-y-1">
             <div className="flex items-start gap-2">
-              <h3 className="font-bold text-sm sm:text-base uppercase leading-snug break-words text-foreground">
-                <SongLyrics songId={song.id} canManage={canManage} onDelete={onDelete}>
+              <h3 data-song-title className="font-bold text-sm sm:text-base uppercase leading-snug break-words text-foreground">
+                <SongLyrics songId={song.id} preview={song} canManage={canManage} onDelete={onDelete}>
                   <button
                     type="button"
                     className="text-left uppercase break-words rounded-sm cursor-pointer hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -101,7 +102,7 @@ const SongListItem: React.FC<SongListItemProps> = ({ song, canManage = false, on
         </div>
 
         <div className="flex items-center gap-2 sm:flex-shrink-0">
-          <SongLyrics songId={song.id} canManage={canManage} onDelete={onDelete}>
+          <SongLyrics songId={song.id} preview={song} canManage={canManage} onDelete={onDelete}>
             <Button
               variant="secondary"
               size="sm"

@@ -2,8 +2,29 @@ import * as React from "react"
 import * as TabsPrimitive from "@radix-ui/react-tabs"
 
 import { cn } from "@/lib/utils"
+import { runViewTransition } from "@/lib/viewTransition"
 
-const Tabs = TabsPrimitive.Root
+// Switching tabs crossfades the outgoing content into the incoming one.
+const Tabs = React.forwardRef<
+  React.ElementRef<typeof TabsPrimitive.Root>,
+  React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root>
+>(({ value, defaultValue, onValueChange, ...props }, ref) => {
+  const [inner, setInner] = React.useState(defaultValue)
+  return (
+    <TabsPrimitive.Root
+      ref={ref}
+      value={value !== undefined ? value : inner}
+      onValueChange={(next) =>
+        runViewTransition(() => {
+          setInner(next)
+          onValueChange?.(next)
+        })
+      }
+      {...props}
+    />
+  )
+})
+Tabs.displayName = TabsPrimitive.Root.displayName
 
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
