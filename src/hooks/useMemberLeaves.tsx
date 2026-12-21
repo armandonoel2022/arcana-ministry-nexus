@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
+import { clearInactiveMembersCache } from '@/services/memberStatusService';
 
 export type LeaveType = 
   | 'enfermedad'
@@ -12,6 +13,8 @@ export type LeaveType =
   | 'disciplina'
   | 'suspension'
   | 'baja_definitiva'
+  | 'permiso'
+  | 'expulsion'
   | 'otra';
 
 export type LeaveStatus = 'pendiente' | 'aprobada' | 'rechazada' | 'cancelada' | 'finalizada';
@@ -62,13 +65,15 @@ export interface CreateLeaveData {
 }
 
 export const LEAVE_TYPE_LABELS: Record<LeaveType, string> = {
-  enfermedad: 'Enfermedad',
+  permiso: 'Permiso',
+  enfermedad: 'Motivos de salud',
   maternidad: 'Maternidad/Paternidad',
   estudios: 'Estudios',
   trabajo: 'Trabajo',
   vacaciones: 'Vacaciones',
-  disciplina: 'Disciplina',
+  disciplina: 'Proceso disciplinario',
   suspension: 'Suspensión',
+  expulsion: 'Expulsión',
   baja_definitiva: 'Baja Definitiva',
   otra: 'Otra Razón',
 };
@@ -82,6 +87,8 @@ export const LEAVE_STATUS_LABELS: Record<LeaveStatus, string> = {
 };
 
 export const LEAVE_TYPE_COLORS: Record<LeaveType, string> = {
+  permiso: 'bg-sky-100 text-sky-700 border-sky-200',
+  expulsion: 'bg-rose-100 text-rose-800 border-rose-200',
   enfermedad: 'bg-red-100 text-red-700 border-red-200',
   maternidad: 'bg-pink-100 text-pink-700 border-pink-200',
   estudios: 'bg-blue-100 text-blue-700 border-blue-200',
@@ -153,11 +160,13 @@ export function useMemberLeaves() {
     if (!user?.id) return false;
 
     try {
+      // Cast: the generated database types may not list the newest reasons yet.
       const { error } = await supabase.from('member_leaves').insert({
         ...data,
         requested_by: user.id,
         status: data.status || 'pendiente',
-      });
+      } as never);
+      if (!error) clearInactiveMembersCache();
 
       if (error) throw error;
 

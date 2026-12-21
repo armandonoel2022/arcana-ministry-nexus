@@ -9,7 +9,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 
 const Integrantes = () => {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  const { isAdmin } = usePermissions();
+  const { isAdmin, isLider } = usePermissions();
+  const canSeeLeaves = isAdmin || isLider;
 
   const handleDataUpdate = () => {
     setRefreshTrigger((prev) => prev + 1);
@@ -34,7 +35,7 @@ const Integrantes = () => {
         {/* Panel de Contenido Principal */}
         <div className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 w-full border border-gray-200">
           <Tabs defaultValue="view" className="w-full">
-            <TabsList className={`grid w-full ${isAdmin ? 'grid-cols-3' : 'grid-cols-2'} bg-gray-100/80 backdrop-blur-md border border-gray-200 rounded-xl p-1 h-auto gap-1 mb-4 sm:mb-6`}>
+            <TabsList className={`grid w-full ${canSeeLeaves ? 'grid-cols-3' : 'grid-cols-2'} bg-gray-100/80 backdrop-blur-md border border-gray-200 rounded-xl p-1 h-auto gap-1 mb-4 sm:mb-6`}>
               <TabsTrigger
                 value="view"
                 className="flex items-center justify-center gap-1 sm:gap-2 rounded-lg data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-lg text-gray-700 text-xs sm:text-sm py-2 sm:py-2.5 transition-all duration-200 flex-1 min-w-0"
@@ -49,13 +50,13 @@ const Integrantes = () => {
                 <Plus className="w-3 h-3 sm:w-4 sm:h-4 flex-shrink-0" />
                 <span className="truncate">Agregar</span>
               </TabsTrigger>
-              {isAdmin && (
+              {canSeeLeaves && (
                 <TabsTrigger
                   value="leaves"
                   className="flex items-center justify-center gap-1 sm:gap-2 rounded-lg data-[state=active]:bg-white data-[state=active]:text-amber-600 data-[state=active]:shadow-lg text-gray-700 text-xs sm:text-sm py-2 sm:py-2.5 transition-all duration-200 flex-1 min-w-0"
                 >
                   <UserMinus className="w-3 h-3 sm:w-4 sm:h-4 flex-shrink-0" />
-                  <span className="truncate">Licencias</span>
+                  <span className="truncate">Inactivos</span>
                 </TabsTrigger>
               )}
             </TabsList>
@@ -102,7 +103,7 @@ const Integrantes = () => {
               </Card>
             </TabsContent>
 
-            {isAdmin && (
+            {canSeeLeaves && (
               <TabsContent value="leaves" className="space-y-4 mt-4 w-full">
                 <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300 w-full overflow-hidden">
                   <CardHeader className="bg-gradient-to-r from-amber-50 to-amber-100 rounded-t-xl p-4 sm:p-6 border-b border-amber-200">
@@ -111,9 +112,9 @@ const Integrantes = () => {
                         <UserMinus className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <CardTitle className="text-amber-900 text-lg sm:text-xl">Licencias</CardTitle>
+                        <CardTitle className="text-amber-900 text-lg sm:text-xl">Integrantes inactivos</CardTitle>
                         <CardDescription className="text-amber-700 text-sm">
-                          Gestión de permisos y licencias de los miembros
+                          Permisos, motivos de salud, procesos disciplinarios y bajas. Visible solo para administradores y líderes.
                         </CardDescription>
                       </div>
                     </div>

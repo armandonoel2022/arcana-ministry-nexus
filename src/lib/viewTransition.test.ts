@@ -20,7 +20,7 @@ describe('runViewTransition', () => {
 
   it('skips the animation when reduced motion is requested', () => {
     const start = vi.fn();
-    (document as Doc).startViewTransition = start;
+    (document as Doc).startViewTransition = start as never;
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     const update = vi.fn();
     runViewTransition(update);
@@ -30,11 +30,11 @@ describe('runViewTransition', () => {
 
   it('runs the change inside the browser transition when available', async () => {
     const order: string[] = [];
-    (document as Doc).startViewTransition = (cb: () => void) => {
+    (document as Doc).startViewTransition = ((cb: () => void) => {
       order.push('start');
       cb();
       return { ready: Promise.resolve(), finished: Promise.resolve() };
-    };
+    }) as never;
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     runViewTransition(() => order.push('update'), { finished: () => order.push('finished') });
     await Promise.resolve();

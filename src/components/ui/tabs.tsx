@@ -10,16 +10,23 @@ const Tabs = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root>
 >(({ value, defaultValue, onValueChange, ...props }, ref) => {
   const [inner, setInner] = React.useState(defaultValue)
+  const pending = React.useRef<string>()
   return (
     <TabsPrimitive.Root
       ref={ref}
       value={value !== undefined ? value : inner}
-      onValueChange={(next) =>
-        runViewTransition(() => {
-          setInner(next)
-          onValueChange?.(next)
-        })
-      }
+      onValueChange={(next) => {
+        // A click reports the same tab twice (press and focus); one transition is enough.
+        if (pending.current === next) return
+        pending.current = next
+        runViewTransition(
+          () => {
+            setInner(next)
+            onValueChange?.(next)
+          },
+          { afterUpdate: () => (pending.current = undefined) }
+        )
+      }}
       {...props}
     />
   )

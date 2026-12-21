@@ -6,7 +6,10 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Search, Edit, Trash2, Users, Eye, ArrowUp, ArrowDown } from 'lucide-react';
+import { Search, Edit, Trash2, Users, Eye, ArrowUp, ArrowDown, UserMinus } from 'lucide-react';
+import MemberLeaveForm from './MemberLeaveForm';
+import { useMemberLeaves, LEAVE_TYPE_LABELS } from '@/hooks/useMemberLeaves';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useToast } from '@/hooks/use-toast';
 import EditMemberForm from './EditMemberForm';
 import {
@@ -57,6 +60,10 @@ const MembersList = () => {
   const [editingMember, setEditingMember] = useState<Member | null>(null);
   const [sortOption, setSortOption] = useState<SortOption>('creation_date');
   const { toast } = useToast();
+  const { isAdmin } = usePermissions();
+  // Only administrators and leaders receive leave records, so the badge stays hidden for everyone else.
+  const { getActiveLeaveForMember, fetchLeaves } = useMemberLeaves();
+  const [leaveMember, setLeaveMember] = useState<Member | null>(null);
 
   const fetchMembers = async () => {
     try {
@@ -272,6 +279,11 @@ const MembersList = () => {
                         {getGroupLabel(member.grupo)}
                       </Badge>
                     )}
+                    {getActiveLeaveForMember(member.id) && (
+                      <Badge className="text-xs bg-amber-100 text-amber-800 border border-amber-200 hover:bg-amber-100">
+                        Inactivo · {LEAVE_TYPE_LABELS[getActiveLeaveForMember(member.id)!.leave_type] ?? 'Otra razón'}
+                      </Badge>
+                    )}
                   </div>
                 </div>
 
@@ -316,6 +328,18 @@ const MembersList = () => {
                       </div>
                     </SheetContent>
                   </Sheet>
+                  {isAdmin && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                      aria-label={`Inactivar a ${member.nombres} ${member.apellidos}`}
+                      title="Inactivar con un motivo"
+                      onClick={() => setLeaveMember(member)}
+                    >
+                      <UserMinus className="w-4 h-4" />
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="icon"
@@ -330,6 +354,32 @@ const MembersList = () => {
           </Card>
         ))}
       </div>
+
+      <Sheet open={!!leaveMember} onOpenChange={(open) => !open && setLeaveMember(null)}>
+        <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle className="break-words">
+              Inactivar a {leaveMember?.nombres} {leaveMember?.apellidos}
+            </SheetTitle>
+            <SheetDescription>
+              Elige el motivo y las fechas. El motivo solo lo verán administradores y líderes.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="mt-6">
+            {leaveMember && (
+              <MemberLeaveForm
+                key={leaveMember.id}
+                memberId={leaveMember.id}
+                onSuccess={() => {
+                  setLeaveMember(null);
+                  fetchLeaves();
+                }}
+                onCancel={() => setLeaveMember(null)}
+              />
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {filteredMembers.length === 0 && !loading && (
         <div className="text-center py-8">

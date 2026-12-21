@@ -62,7 +62,7 @@ const MemberLeaveForm: React.FC<MemberLeaveFormProps> = ({
   const [autoApprove, setAutoApprove] = useState(isAdmin);
 
   // Tipos que solo los admins pueden usar
-  const adminOnlyTypes: LeaveType[] = ['disciplina', 'suspension', 'baja_definitiva'];
+  const adminOnlyTypes: LeaveType[] = ['disciplina', 'suspension', 'expulsion', 'baja_definitiva'];
   
   // Tipos disponibles según el rol
   const availableTypes: LeaveType[] = isAdmin
@@ -185,7 +185,7 @@ const MemberLeaveForm: React.FC<MemberLeaveFormProps> = ({
           id="reason"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="Describe la razón de la licencia..."
+          placeholder="Describe el motivo de la inactividad..."
           rows={3}
           required={leaveType === 'otra'}
         />
@@ -194,9 +194,9 @@ const MemberLeaveForm: React.FC<MemberLeaveFormProps> = ({
       {/* Visibilidad de la razón */}
       <div className="flex items-center justify-between rounded-lg border p-4">
         <div className="space-y-0.5">
-          <Label htmlFor="reasonVisible">Mostrar razón públicamente</Label>
+          <Label htmlFor="reasonVisible">Incluir el motivo en el aviso compartido</Label>
           <p className="text-sm text-muted-foreground">
-            Si está activo, todos los miembros podrán ver la razón de la licencia
+            Dentro de ARCANA el motivo solo lo ven administradores y líderes. Actívalo únicamente si el motivo puede aparecer en el aviso que se comparte.
           </p>
         </div>
         <Switch
@@ -284,7 +284,7 @@ const MemberLeaveForm: React.FC<MemberLeaveFormProps> = ({
       {/* Notas internas (solo admins) */}
       {isAdmin && (
         <div className="space-y-2">
-          <Label htmlFor="notes">Notas Internas (solo admins)</Label>
+          <Label htmlFor="notes">Notas internas (solo administradores y líderes)</Label>
           <Textarea
             id="notes"
             value={notes}

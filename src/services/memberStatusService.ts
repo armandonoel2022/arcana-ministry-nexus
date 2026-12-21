@@ -18,21 +18,17 @@ export const getInactiveMemberIds = async (): Promise<Set<string>> => {
   }
 
   try {
-    const today = new Date().toISOString().split('T')[0];
-    
-    const { data, error } = await supabase
-      .from('member_leaves')
-      .select('member_id')
-      .eq('status', 'aprobada')
-      .lte('start_date', today)
-      .or(`end_date.is.null,end_date.gte.${today}`);
+    // Returns only who is inactive today, never the reason, so it works for every signed-in member.
+    const { data, error } = await (supabase.rpc as unknown as (
+      fn: string,
+    ) => Promise<{ data: string[] | null; error: unknown }>).call(supabase, 'get_inactive_member_ids');
 
     if (error) {
       console.error('Error fetching inactive members:', error);
       return inactiveMembersCache; // Retornar caché antiguo en caso de error
     }
 
-    const inactiveIds = new Set(data?.map((d) => d.member_id) || []);
+    const inactiveIds = new Set<string>(data || []);
     inactiveMembersCache = inactiveIds;
     lastFetchTime = now;
 

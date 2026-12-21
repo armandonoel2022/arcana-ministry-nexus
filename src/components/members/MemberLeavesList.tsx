@@ -59,7 +59,8 @@ const MemberLeavesList: React.FC<MemberLeavesListProps> = ({
   memberId,
 }) => {
   const { leaves, loading, approveLeave, rejectLeave, endLeave, deleteLeave } = useMemberLeaves();
-  const { isAdmin } = usePermissions();
+  const { isAdmin, isLider } = usePermissions();
+  const canSeeReasons = isAdmin || isLider;
   
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<LeaveStatus | 'all'>('all');
@@ -354,7 +355,7 @@ const MemberLeavesList: React.FC<MemberLeavesListProps> = ({
                 </div>
 
                 {/* Razón (si es visible o es admin) */}
-                {leave.reason && (leave.reason_visible || isAdmin) && (
+                {leave.reason && (leave.reason_visible || canSeeReasons) && (
                   <div className="mt-3 pt-3 border-t">
                     <div className="flex items-center gap-2 mb-1">
                       {leave.reason_visible ? (
@@ -363,7 +364,7 @@ const MemberLeavesList: React.FC<MemberLeavesListProps> = ({
                         <EyeOff className="w-3 h-3 text-muted-foreground" />
                       )}
                       <span className="text-xs text-muted-foreground">
-                        {leave.reason_visible ? 'Razón pública' : 'Razón privada'}
+                        {leave.reason_visible ? 'Motivo incluido en el aviso' : 'Motivo privado (administradores y líderes)'}
                       </span>
                     </div>
                     <p className="text-sm text-gray-700">{leave.reason}</p>
@@ -371,7 +372,7 @@ const MemberLeavesList: React.FC<MemberLeavesListProps> = ({
                 )}
 
                 {/* Notas internas (solo admin) */}
-                {isAdmin && leave.notes && (
+                {canSeeReasons && leave.notes && (
                   <div className="mt-3 pt-3 border-t bg-yellow-50 -mx-4 -mb-4 px-4 pb-4 rounded-b-lg">
                     <p className="text-xs text-yellow-600 font-medium mb-1">Notas internas:</p>
                     <p className="text-sm text-yellow-800">{leave.notes}</p>
