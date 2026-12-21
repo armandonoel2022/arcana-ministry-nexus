@@ -3,4 +3,4 @@
 - Use shared image and text delivery helpers for overlays, retaining native sharing and browser download/clipboard fallbacks; why: browser capabilities differ and canvas downloads must release object URLs.
 - Keep access-page controls in normal document flow inside a scrollable viewport, with login and registration selectors above the form; why: fixed-height forms and gesture-triggered panels hide essential actions on small screens.
 - Animate page, tab and shared-element changes through `runViewTransition` in `src/lib/viewTransition.ts`; why: it falls back to an instant update on browsers without view transitions and respects reduced motion.
-- Show member photos from the `members` record via `useMemberPhotos`, with fixed URLs only as fallback; why: hardcoded lists drifted from the photos shown elsewhere.
+- Read member names, photos, roles and today's leave status through `useMemberDirectory` (RPC `get_member_directory`), and render selectable members with `MemberChoiceCard`; why: hardcoded rosters drifted from the members records and the `members` table is not readable by regular accounts.

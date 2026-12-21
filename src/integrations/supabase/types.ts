@@ -3737,6 +3737,21 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
+      get_member_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          apellidos: string
+          cargo: string
+          grupo: string
+          id: string
+          is_active: boolean
+          leave_type: string
+          nombres: string
+          on_leave: boolean
+          photo_url: string
+          voz_instrumento: string
+        }[]
+      }
       get_spanish_month_name: { Args: { date_input: string }; Returns: string }
       get_user_roles: {
         Args: { _user_id: string }

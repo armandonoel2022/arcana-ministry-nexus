@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useMemberPhotos } from "@/hooks/useMemberPhotos";
+import { useMemberDirectory } from "@/hooks/useMemberDirectory";
+import { DirectoryMember, cargoLabel, fullName, voiceOf } from "@/lib/memberDirectory";
+import { MemberChoiceCard } from "@/components/members/MemberChoiceCard";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Mic, Users, RefreshCw, Send, Clock, CheckCircle, XCircle, AlertCircle, AlertTriangle, Calendar } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,23 +28,11 @@ interface Service {
   };
 }
 
-interface Member {
-  id: string;
-  nombres: string;
-  apellidos: string;
-  photo_url: string | null;
-  voz_instrumento: string | null;
-  grupo: string | null;
-  cargo: string;
-}
-
-interface GroupMember {
-  id: string;
-  name: string;
-  voice: string;
-  role: string;
-  mic: string;
-  photo_url: string;
+interface GroupSeat {
+  group_id: string;
+  user_id: string;
+  is_leader: boolean | null;
+  mic_order: number | null;
 }
 
 interface VoiceRequest {
@@ -61,65 +50,10 @@ interface VoiceRequest {
   expires_at: string | null;
 }
 
-// Member IDs from ServiceNotificationOverlay
-const MEMBER_IDS: Record<string, string> = {
-  FELIX_NICOLAS: "3d75bc74-76bb-454a-b3e0-d6e4de45d577",
-  ARMANDO_NOEL: "d6602109-ad3e-4db6-ab4a-2984dadfc569",
-  GUARIONEX_GARCIA: "a71697a2-bf8e-4967-8190-2e3e2d01f150",
-  FREDDERID_ABRAHAN: "7a1645d8-75fe-498c-a2e9-f1057ff3521f",
-  DENNY_ALBERTO: "6a5bfaa9-fdf0-4b0e-aad3-79266444604f",
-  ARIZONI_LIRIANO: "4eed809d-9437-48d5-935e-cf8b4aa8024a",
-  MARIA_SANTANA: "1d5866c9-cdc1-439e-976a-2d2e6a5aef80",
-  ROSELY_MONTERO: "2a2fa0cd-d301-46ec-9965-2e4ea3692181",
-  ALEIDA_BATISTA: "00a916a8-ab94-4cc0-81ae-668dd6071416",
-  ELIABI_JOANA: "c4089748-7168-4472-8e7c-bf44b4355906",
-  FIOR_DALIZA: "8cebc294-ea61-40d0-9b04-08d7d474332c",
-  RUTH_ESMAILIN: "619c1a4e-42db-4549-8890-16392cfa2a87",
-  KEYLA_YANIRA: "c24659e9-b473-4ecd-97e7-a90526d23502",
-  YINDHIA_CAROLINA: "11328db1-559f-4dcf-9024-9aef18435700",
-  AIDA_LORENA: "82b62449-5046-455f-af7b-da8e5dbc6327",
-  SUGEY_GONZALEZ: "be61d066-5707-4763-8d8c-16d19597dc3a",
-  DAMARIS_CASTILLO: "cfca6d0e-d02e-479f-8fdf-8d1c3cd37d38",
-  JISELL_AMADA: "b5719097-187d-4804-8b7f-e84cc1ec9ad5",
-  RODES_ESTHER: "bdcc27cd-40ae-456e-a340-633ce7da08c0",
-};
-
-const ALL_MEMBERS: Record<string, { name: string; voice: string; photo_url: string }> = {
-  [MEMBER_IDS.ALEIDA_BATISTA]: { name: "Aleida Geomar Batista Ventura", voice: "Soprano", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/00a916a8-ab94-4cc0-81ae-668dd6071416.JPG" },
-  [MEMBER_IDS.ELIABI_JOANA]: { name: "Eliabi Joana Sierra Castillo", voice: "Soprano", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/c4089748-7168-4472-8e7c-bf44b4355906.JPG" },
-  [MEMBER_IDS.FELIX_NICOLAS]: { name: "Félix Nicolás Peralta Hernández", voice: "Tenor", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/f36d35a3-aa9c-4bd6-9b1a-ca1dd4326e3f.JPG" },
-  [MEMBER_IDS.ARMANDO_NOEL]: { name: "Armando Noel Charle", voice: "Tenor", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/d6602109-ad3e-4db6-ab4a-2984dadfc569.JPG" },
-  [MEMBER_IDS.FIOR_DALIZA]: { name: "Fior Daliza Paniagua", voice: "Contralto", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/8cebc294-ea61-40d0-9b04-08d7d474332c.JPG" },
-  [MEMBER_IDS.RUTH_ESMAILIN]: { name: "Ruth Esmailin Ramirez", voice: "Contralto", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/619c1a4e-42db-4549-8890-16392cfa2a87.JPG" },
-  [MEMBER_IDS.KEYLA_YANIRA]: { name: "Keyla Yanira Medrano Medrano", voice: "Soprano", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/c24659e9-b473-4ecd-97e7-a90526d23502.JPG" },
-  [MEMBER_IDS.YINDHIA_CAROLINA]: { name: "Yindhia Carolina Santana Castillo", voice: "Soprano", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/11328db1-559f-4dcf-9024-9aef18435700.JPG" },
-  [MEMBER_IDS.ARIZONI_LIRIANO]: { name: "Arizoni Liriano Medina", voice: "Bajo", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/4eed809d-9437-48d5-935e-cf8b4aa8024a.png" },
-  [MEMBER_IDS.DENNY_ALBERTO]: { name: "Denny Alberto Santana", voice: "Bajo", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/6a5bfaa9-fdf0-4b0e-aad3-79266444604f.JPG" },
-  [MEMBER_IDS.AIDA_LORENA]: { name: "Aida Lorena Pacheco De Santana", voice: "Contralto", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/82b62449-5046-455f-af7b-da8e5dbc6327.JPG" },
-  [MEMBER_IDS.SUGEY_GONZALEZ]: { name: "Sugey A. González Garó", voice: "Contralto", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/be61d066-5707-4763-8d8c-16d19597dc3a.JPG" },
-  [MEMBER_IDS.DAMARIS_CASTILLO]: { name: "Damaris Castillo Jimenez", voice: "Soprano", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/cfca6d0e-d02e-479f-8fdf-8d1c3cd37d38.JPG" },
-  [MEMBER_IDS.JISELL_AMADA]: { name: "Jisell Amada Mauricio Paniagua", voice: "Soprano", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/b5719097-187d-4804-8b7f-e84cc1ec9ad5.JPG" },
-  [MEMBER_IDS.GUARIONEX_GARCIA]: { name: "Guarionex Garcia", voice: "Tenor", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/a71697a2-bf8e-4967-8190-2e3e2d01f150.JPG" },
-  [MEMBER_IDS.FREDDERID_ABRAHAN]: { name: "Fredderid Abrahan Valera Montoya", voice: "Tenor", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/7a1645d8-75fe-498c-a2e9-f1057ff3521f.JPG" },
-  [MEMBER_IDS.MARIA_SANTANA]: { name: "Maria del A. Santana", voice: "Contralto", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/1d5866c9-cdc1-439e-976a-2d2e6a5aef80.jpeg" },
-  [MEMBER_IDS.ROSELY_MONTERO]: { name: "Rosely Montero", voice: "Contralto", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/2a2fa0cd-d301-46ec-9965-2e4ea3692181.jpeg" },
-  [MEMBER_IDS.RODES_ESTHER]: { name: "Rodes Esther Santana Cuesta", voice: "Contralto", photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/bdcc27cd-40ae-456e-a340-633ce7da08c0.JPG" },
-};
-
-// Group configurations - First member is the Director de Alabanza for that group
-const GROUP_MEMBERS_CONFIG: Record<string, string[]> = {
-  // Grupo de Aleida: Eliabi Joana es Directora de Alabanza, Aleida es líder de grupo pero corista
-  "Grupo de Aleida": [MEMBER_IDS.ELIABI_JOANA, MEMBER_IDS.ALEIDA_BATISTA, MEMBER_IDS.FELIX_NICOLAS, MEMBER_IDS.FIOR_DALIZA, MEMBER_IDS.RUTH_ESMAILIN],
-  // Grupo de Keyla: Keyla es Directora de Alabanza y líder
-  "Grupo de Keyla": [MEMBER_IDS.KEYLA_YANIRA, MEMBER_IDS.YINDHIA_CAROLINA, MEMBER_IDS.ARIZONI_LIRIANO, MEMBER_IDS.AIDA_LORENA, MEMBER_IDS.SUGEY_GONZALEZ],
-  // Grupo de Massy: Damaris (Massy) es Directora de Alabanza y líder
-  "Grupo de Massy": [MEMBER_IDS.DAMARIS_CASTILLO, MEMBER_IDS.JISELL_AMADA, MEMBER_IDS.FREDDERID_ABRAHAN, MEMBER_IDS.ROSELY_MONTERO, MEMBER_IDS.RODES_ESTHER],
-};
-
 const VoiceReplacementRequest = () => {
-  const photoFor = useMemberPhotos();
+  const { members: directory, byId, isLoading: directoryLoading } = useMemberDirectory();
   const [services, setServices] = useState<Service[]>([]);
-  const [members, setMembers] = useState<Member[]>([]);
+  const [seats, setSeats] = useState<GroupSeat[]>([]);
   const [selectedService, setSelectedService] = useState<string>('');
   const [selectedMember, setSelectedMember] = useState<string>('');
   const [selectedReplacement, setSelectedReplacement] = useState<string>('');
@@ -128,42 +62,16 @@ const VoiceReplacementRequest = () => {
   const [myRequests, setMyRequests] = useState<VoiceRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [assignedGroup, setAssignedGroup] = useState<string | null>(null);
-  const [assignedMembers, setAssignedMembers] = useState<GroupMember[]>([]);
-  const [availableReplacements, setAvailableReplacements] = useState<GroupMember[]>([]);
-  const [replacementWarning, setReplacementWarning] = useState<string | null>(null);
 
   useEffect(() => {
     fetchData();
   }, []);
 
-  useEffect(() => {
-    if (selectedService) {
-      loadServiceGroupAssignment(selectedService);
-    } else {
-      setAssignedGroup(null);
-      setAssignedMembers([]);
-      setAvailableReplacements([]);
-    }
-  }, [selectedService]);
-
-  useEffect(() => {
-    if (selectedReplacement) {
-      checkReplacementAvailability(selectedReplacement);
-    } else {
-      setReplacementWarning(null);
-    }
-  }, [selectedReplacement, selectedService]);
-
   const fetchData = async () => {
     try {
       setLoading(true);
-      
+
       const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        setCurrentUserId(user.id);
-      }
 
       // Fetch upcoming services with group info
       const today = new Date().toISOString().split('T')[0];
@@ -176,17 +84,17 @@ const VoiceReplacementRequest = () => {
         .gte('service_date', today)
         .order('service_date', { ascending: true })
         .limit(20);
-      
+
       setServices(servicesData || []);
 
-      // Fetch all members from members table
-      const { data: membersData } = await supabase
-        .from('members')
-        .select('*')
+      // The singers of each group, as saved in Grupos
+      const { data: seatsData } = await supabase
+        .from('group_members')
+        .select('group_id, user_id, is_leader, mic_order')
         .eq('is_active', true)
-        .order('nombres');
-      
-      setMembers(membersData || []);
+        .order('mic_order', { ascending: true });
+
+      setSeats(seatsData || []);
 
       // Fetch pending requests
       const { data: pendingData } = await supabase
@@ -214,94 +122,45 @@ const VoiceReplacementRequest = () => {
     }
   };
 
-  const loadServiceGroupAssignment = async (serviceId: string) => {
-    const service = services.find(s => s.id === serviceId);
-    if (!service) return;
+  const service = services.find(s => s.id === selectedService);
+  const assignedGroup = service?.worship_groups?.name || null;
+  const assignedGroupId = service?.worship_groups?.id || service?.assigned_group_id || null;
 
-    const groupName = service.worship_groups?.name || null;
-    setAssignedGroup(groupName);
+  const { assignedMembers, availableReplacements, replacementWarning } = useMemo(() => {
+    const toSinger = (seat: GroupSeat) => {
+      const member = byId.get(seat.user_id);
+      return member && member.is_active ? { member, seat } : null;
+    };
+    const singers = seats.map(toSinger).filter(Boolean) as { member: DirectoryMember; seat: GroupSeat }[];
+    const assigned = singers.filter(s => s.seat.group_id === assignedGroupId);
+    const assignedIds = new Set(assigned.map(s => s.member.id));
+    // Resting groups first, then the group that already sings that day
+    const resting = singers.filter(s => !assignedIds.has(s.member.id));
+    const seen = new Set<string>();
+    const candidates = [...resting, ...assigned]
+      .filter(s => s.member.id !== selectedMember)
+      .filter(s => (seen.has(s.member.id) ? false : (seen.add(s.member.id), true)))
+      .map(s => ({ ...s, singsThatDay: assignedIds.has(s.member.id) }));
 
-    if (groupName && GROUP_MEMBERS_CONFIG[groupName]) {
-      // Get assigned members for this group
-      const memberIds = GROUP_MEMBERS_CONFIG[groupName];
-      const assigned: GroupMember[] = memberIds
-        .filter(id => ALL_MEMBERS[id])
-        .map((id, index) => ({
-          id,
-          name: ALL_MEMBERS[id].name,
-          voice: ALL_MEMBERS[id].voice,
-          role: index === 0 ? 'Director/a de Alabanza' : 'Corista',
-          mic: `Micrófono #${index + 1}`,
-          photo_url: ALL_MEMBERS[id].photo_url,
-        }));
-      setAssignedMembers(assigned);
-
-      // Get available replacements - prioritize resting groups, then include assigned members as last option
-      const allGroupNames = Object.keys(GROUP_MEMBERS_CONFIG);
-      const restingGroups = allGroupNames.filter(g => g !== groupName);
-      
-      // First: members from resting groups (best options)
-      const restingIds: string[] = [];
-      restingGroups.forEach(g => {
-        GROUP_MEMBERS_CONFIG[g].forEach(id => {
-          if (!restingIds.includes(id)) {
-            restingIds.push(id);
-          }
-        });
-      });
-
-      const restingMembers: GroupMember[] = restingIds
-        .filter(id => ALL_MEMBERS[id])
-        .map(id => ({
-          id,
-          name: ALL_MEMBERS[id].name,
-          voice: ALL_MEMBERS[id].voice,
-          role: 'Disponible (Descansa)',
-          mic: '',
-          photo_url: ALL_MEMBERS[id].photo_url,
-        }));
-      
-      // Second: members from assigned group (less ideal - they're already singing)
-      const assignedIds = memberIds.filter(id => ALL_MEMBERS[id]);
-      const assignedAsLastOption: GroupMember[] = assignedIds
-        .map(id => ({
-          id,
-          name: ALL_MEMBERS[id].name,
-          voice: ALL_MEMBERS[id].voice,
-          role: 'Asignado (Ya canta ese día)',
-          mic: '',
-          photo_url: ALL_MEMBERS[id].photo_url,
-        }));
-
-      // Combine: resting first, then assigned as last option
-      setAvailableReplacements([...restingMembers, ...assignedAsLastOption]);
-    } else {
-      setAssignedMembers([]);
-      setAvailableReplacements([]);
-    }
-  };
-
-  const checkReplacementAvailability = async (replacementId: string) => {
-    if (!selectedService) return;
-
-    const service = services.find(s => s.id === selectedService);
-    if (!service) return;
-
-    // Check if the replacement is already assigned to sing on the same day
-    const serviceDate = service.service_date.split('T')[0];
-    const sameDayServices = services.filter(s => s.service_date.split('T')[0] === serviceDate);
-
-    for (const s of sameDayServices) {
-      const groupName = s.worship_groups?.name;
-      if (groupName && GROUP_MEMBERS_CONFIG[groupName]) {
-        if (GROUP_MEMBERS_CONFIG[groupName].includes(replacementId)) {
-          const replacementName = ALL_MEMBERS[replacementId]?.name || 'Este corista';
-          setReplacementWarning(`⚠️ ${replacementName} ya está asignado/a para hacer coros en el servicio de ${s.title} el mismo día.`);
-          return;
-        }
+    let warning: string | null = null;
+    if (service && selectedReplacement) {
+      const day = service.service_date.split('T')[0];
+      const clash = services.find(s =>
+        s.service_date.split('T')[0] === day &&
+        seats.some(seat => seat.user_id === selectedReplacement && seat.group_id === (s.worship_groups?.id || s.assigned_group_id)),
+      );
+      const who = byId.get(selectedReplacement);
+      if (clash) {
+        warning = `⚠️ ${who ? fullName(who) : 'Este corista'} ya está asignado/a para hacer coros en el servicio de ${clash.title} el mismo día.`;
       }
     }
-    setReplacementWarning(null);
+    return { assignedMembers: assigned, availableReplacements: candidates, replacementWarning: warning };
+  }, [seats, byId, assignedGroupId, selectedMember, selectedReplacement, service, services]);
+
+  const selectService = (id: string) => {
+    setSelectedService(id);
+    setSelectedMember('');
+    setSelectedReplacement('');
   };
 
   const handleSubmitRequest = async () => {
@@ -313,7 +172,7 @@ const VoiceReplacementRequest = () => {
     try {
       setSubmitting(true);
 
-      const selectedMemberInfo = assignedMembers.find(m => m.id === selectedMember);
+      const selectedSeat = assignedMembers.find(m => m.member.id === selectedMember);
       
       const { error } = await supabase
         .from('voice_replacement_requests')
@@ -322,8 +181,8 @@ const VoiceReplacementRequest = () => {
           original_member_id: selectedMember,
           replacement_member_id: selectedReplacement,
           group_name: assignedGroup,
-          voice_type: selectedMemberInfo?.voice || null,
-          mic_position: selectedMemberInfo ? parseInt(selectedMemberInfo.mic.replace(/\D/g, '')) : null,
+          voice_type: (selectedSeat && voiceOf(selectedSeat.member)) || null,
+          mic_position: selectedSeat?.seat.mic_order ?? null,
           reason: reason || null,
           status: 'pending',
           expires_at: addDays(new Date(), 1).toISOString()
@@ -338,9 +197,6 @@ const VoiceReplacementRequest = () => {
       setSelectedMember('');
       setSelectedReplacement('');
       setReason('');
-      setAssignedGroup(null);
-      setAssignedMembers([]);
-      setAvailableReplacements([]);
       
       fetchData();
     } catch (error: any) {
@@ -388,7 +244,8 @@ const VoiceReplacementRequest = () => {
   };
 
   const getMemberNameById = (memberId: string) => {
-    return ALL_MEMBERS[memberId]?.name || 'Desconocido';
+    const member = byId.get(memberId);
+    return member ? fullName(member) : 'Desconocido';
   };
 
   const getServiceInfo = (serviceId: string) => {
@@ -397,7 +254,7 @@ const VoiceReplacementRequest = () => {
     return `${service.title} - ${format(new Date(service.service_date), "EEEE d 'de' MMMM", { locale: es })}`;
   };
 
-  if (loading) {
+  if (loading || directoryLoading) {
     return (
       <div className="flex items-center justify-center p-8">
         <RefreshCw className="w-6 h-6 animate-spin text-primary" />
@@ -419,7 +276,7 @@ const VoiceReplacementRequest = () => {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Select value={selectedService} onValueChange={setSelectedService}>
+          <Select value={selectedService} onValueChange={selectService}>
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Selecciona el servicio" />
             </SelectTrigger>
@@ -457,27 +314,21 @@ const VoiceReplacementRequest = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-              {assignedMembers.map(member => (
-                <div
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+              {assignedMembers.map(({ member, seat }) => (
+                <MemberChoiceCard
                   key={member.id}
-                  onClick={() => setSelectedMember(member.id)}
-                  className={`p-3 rounded-lg border-2 cursor-pointer transition-all text-center ${
-                    selectedMember === member.id 
-                      ? 'border-purple-500 bg-purple-50 dark:bg-purple-950' 
-                      : 'border-transparent bg-muted/50 hover:bg-muted'
-                  }`}
+                  member={member}
+                  selected={selectedMember === member.id}
+                  selectedClassName="border-purple-500 bg-purple-50 dark:bg-purple-950"
+                  onSelect={() => { setSelectedMember(member.id); setSelectedReplacement(''); }}
                 >
-                  <Avatar className="w-14 h-14 mx-auto mb-2">
-                    <AvatarImage src={photoFor(member.id, member.name, member.photo_url)} alt={member.name} />
-                    <AvatarFallback className="text-xs">
-                      {member.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
-                    </AvatarFallback>
-                  </Avatar>
-                  <p className="font-medium text-xs line-clamp-2">{member.name.split(' ').slice(0, 2).join(' ')}</p>
-                  <p className="text-xs text-muted-foreground">{member.voice}</p>
-                  <Badge variant="outline" className="text-[10px] mt-1">{member.mic}</Badge>
-                </div>
+                  <p className="text-xs text-muted-foreground">{voiceOf(member) || cargoLabel(member.cargo)}</p>
+                  {seat.mic_order != null && (
+                    <Badge variant="outline" className="text-[10px] mt-1">Micrófono #{seat.mic_order}</Badge>
+                  )}
+                  {seat.is_leader && <Badge className="text-[10px] mt-1">Líder de grupo</Badge>}
+                </MemberChoiceCard>
               ))}
             </div>
           </CardContent>
@@ -506,26 +357,21 @@ const VoiceReplacementRequest = () => {
               </Alert>
             )}
             
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-              {availableReplacements.map(member => (
-                <div
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+              {availableReplacements.map(({ member, singsThatDay }) => (
+                <MemberChoiceCard
                   key={member.id}
-                  onClick={() => setSelectedReplacement(member.id)}
-                  className={`p-3 rounded-lg border-2 cursor-pointer transition-all text-center ${
-                    selectedReplacement === member.id 
-                      ? 'border-green-500 bg-green-50 dark:bg-green-950' 
-                      : 'border-transparent bg-muted/50 hover:bg-muted'
-                  }`}
+                  member={member}
+                  disableOnLeave
+                  selected={selectedReplacement === member.id}
+                  selectedClassName="border-green-500 bg-green-50 dark:bg-green-950"
+                  onSelect={() => setSelectedReplacement(member.id)}
                 >
-                  <Avatar className="w-14 h-14 mx-auto mb-2">
-                    <AvatarImage src={photoFor(member.id, member.name, member.photo_url)} alt={member.name} />
-                    <AvatarFallback className="text-xs">
-                      {member.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
-                    </AvatarFallback>
-                  </Avatar>
-                  <p className="font-medium text-xs line-clamp-2">{member.name.split(' ').slice(0, 2).join(' ')}</p>
-                  <p className="text-xs text-muted-foreground">{member.voice}</p>
-                </div>
+                  <p className="text-xs text-muted-foreground">{voiceOf(member) || cargoLabel(member.cargo)}</p>
+                  {singsThatDay && !member.on_leave && (
+                    <Badge variant="outline" className="text-[10px] mt-1 whitespace-normal">Ya canta ese día</Badge>
+                  )}
+                </MemberChoiceCard>
               ))}
             </div>
           </CardContent>

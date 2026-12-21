@@ -11,3 +11,6 @@
 - [x] Replacement lists show the photo saved on each member's record.
 - [x] Inactivate a member from the members list with a reason; reasons visible to administrators and leaders only.
 - [ ] Verify the inactivate action and the replacement photos as a signed-in administrator — blocked because no test session can be created for the user-managed sign-in.
+- [x] Voice, musician, multimedia and director replacement lists read members, groups and leave status from the saved records; members on leave show a grey photo and a leave label and cannot be picked to cover.
+- [ ] Verify the replacement lists as a signed-in member inside the app — blocked because no test session can be created for the user-managed sign-in (checked with simulated data only).
+- [ ] Service overlay (weekend service image) still uses a fixed list of singers per group — waiting for the user's go-ahead to connect it to the saved groups.

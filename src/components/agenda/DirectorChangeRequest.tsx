@@ -9,6 +9,9 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useMemberDirectory } from "@/hooks/useMemberDirectory";
+import { initialsOf, leaveBadge } from "@/lib/memberDirectory";
 
 interface DirectorChangeRequestProps {
   serviceId?: string;
@@ -54,6 +57,7 @@ const DirectorChangeRequest: React.FC<DirectorChangeRequestProps> = ({
   serviceTitle: propServiceTitle,
   onRequestCreated
 }) => {
+  const { byId: directoryById } = useMemberDirectory();
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [availableDirectors, setAvailableDirectors] = useState<AvailableDirector[]>([]);
   const [selectedDirector, setSelectedDirector] = useState('');
@@ -139,7 +143,8 @@ const DirectorChangeRequest: React.FC<DirectorChangeRequestProps> = ({
       const { data: membersData, error: membersError } = await supabase
         .from('members')
         .select('id, nombres, apellidos, celular, email')
-        .in('cargo', ['director_alabanza', 'directora_alabanza', 'pastor']);
+        .in('cargo', ['director_alabanza', 'directora_alabanza', 'pastor'])
+        .eq('is_active', true);
 
       if (membersError) throw membersError;
 
@@ -375,18 +380,32 @@ const DirectorChangeRequest: React.FC<DirectorChangeRequestProps> = ({
               <div className="space-y-2">
                 <label className="text-sm font-medium">Director de Reemplazo</label>
                 <Select value={selectedDirector} onValueChange={setSelectedDirector}>
-                  <SelectTrigger>
+                  <SelectTrigger className="h-auto min-h-10 py-2">
                     <SelectValue placeholder="Selecciona un director disponible" />
                   </SelectTrigger>
                   <SelectContent>
-                    {availableDirectors.map((director) => (
-                      <SelectItem key={director.id} value={director.id}>
-                        <div>
-                          <div className="font-medium">{director.full_name}</div>
-                          <div className="text-sm text-gray-500">{director.phone} - {director.email}</div>
-                        </div>
-                      </SelectItem>
-                    ))}
+                    {availableDirectors.map((director) => {
+                      const record = directoryById.get(director.id);
+                      const leave = leaveBadge(record);
+                      return (
+                        <SelectItem key={director.id} value={director.id} disabled={!!leave}>
+                          <div className="flex items-center gap-3 text-left">
+                            <Avatar className={`w-10 h-10 shrink-0 ${leave ? 'grayscale' : ''}`}>
+                              <AvatarImage src={record?.photo_url || undefined} alt={director.full_name} className="object-cover" />
+                              <AvatarFallback className="text-xs">{initialsOf(director.full_name)}</AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              <div className="font-medium break-words">{director.full_name}</div>
+                              {leave ? (
+                                <div className="text-sm text-muted-foreground">{leave}</div>
+                              ) : (
+                                <div className="text-sm text-muted-foreground break-words">{director.phone} - {director.email}</div>
+                              )}
+                            </div>
+                          </div>
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>

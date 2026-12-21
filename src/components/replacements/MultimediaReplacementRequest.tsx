@@ -5,8 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useMemberPhotos } from "@/hooks/useMemberPhotos";
+import { useMemberDirectory } from "@/hooks/useMemberDirectory";
+import { MultimediaSectionKey, cargoLabel, fullName, multimediaSections } from "@/lib/memberDirectory";
+import { MemberChoiceCard } from "@/components/members/MemberChoiceCard";
 import { Monitor, RefreshCw, Send, Clock, CheckCircle, XCircle, AlertCircle, Calendar, Camera, Video, Projector } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -19,117 +20,16 @@ interface Service {
   service_date: string;
 }
 
-interface MultimediaMember {
-  id: string;
-  name: string;
-  role: string;
-  roleLabel: string;
-  photo_url: string;
-}
-
-// Multimedia staff data
-const MULTIMEDIA_STAFF: MultimediaMember[] = [
-  {
-    id: "luis-marte",
-    name: "Luis Alberto Marte Batista",
-    role: "director_multimedia",
-    roleLabel: "Director Multimedia",
-    photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/91bc7304-3550-447c-848d-83059b61d5d0.jpeg"
-  },
-  {
-    id: "camila-marte",
-    name: "Camila Marie Marte Martínez",
-    role: "encargado_proyeccion",
-    roleLabel: "Encargada de Proyección",
-    photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/50842389-fa90-4b28-b905-c7314a76d824.jpeg"
-  },
-  {
-    id: "enger-santana",
-    name: "Enger Julio F. Santana",
-    role: "encargado_proyeccion",
-    roleLabel: "Encargado de Proyección",
-    photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/56792791-3bf6-46ea-8421-0e1e0f3c983a.JPG"
-  },
-  {
-    id: "katherine-lorenzo",
-    name: "Katherine Orquidea Lorenzo Rosario",
-    role: "encargado_proyeccion",
-    roleLabel: "Encargada de Proyección",
-    photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/6543ab9d-404f-4eb6-ba1a-b948e58952fa.JPG"
-  },
-  {
-    id: "robert-caraballo",
-    name: "Robert Caraballo",
-    role: "encargado_proyeccion",
-    roleLabel: "Encargado de Proyección",
-    photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/880d8dc5-ec1d-470a-a765-53101230edb6.jpeg"
-  },
-  {
-    id: "delvin-sanchez",
-    name: "Delvin Josue Sánchez Ramírez",
-    role: "encargado_streaming",
-    roleLabel: "Encargado de Streaming",
-    photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/4bfd41a3-ae86-46b9-921a-fedb9531da31.jpg"
-  },
-  {
-    id: "jose-henriquez",
-    name: "José Ramón Henríquez Toribio",
-    role: "encargado_streaming",
-    roleLabel: "Encargado de Streaming",
-    photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/ea9e7f82-d68a-4144-bf07-503782cefda2.JPG"
-  },
-  {
-    id: "wilton-gomez",
-    name: "Wilton Gómez Portes",
-    role: "camarografo",
-    roleLabel: "Camarógrafo",
-    photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/1a48393c-7eee-47c8-9f9e-b99c3941d7bb.png"
-  },
-  {
-    id: "harold-pinales",
-    name: "Harold Javier Pinales Mora",
-    role: "camarografo",
-    roleLabel: "Camarógrafo",
-    photo_url: "https://hfjtzmnphyizntcjzgar.supabase.co/storage/v1/object/public/member-photos/28fd6473-5fed-415d-b082-314724875b9a.JPG"
-  },
-  {
-    id: "mayker-martinez",
-    name: "Mayker Martínez Lara",
-    role: "camarografo",
-    roleLabel: "Camarógrafo",
-    photo_url: ""
-  },
-  {
-    id: "iham-francisco",
-    name: "Iham Francisco",
-    role: "camarografo",
-    roleLabel: "Camarógrafo",
-    photo_url: ""
-  }
-];
-
-const getRoleIcon = (role: string) => {
-  switch (role) {
-    case 'director_multimedia': return Monitor;
-    case 'encargado_proyeccion': return Projector;
-    case 'encargado_streaming': return Video;
-    case 'camarografo': return Camera;
-    default: return Monitor;
-  }
-};
-
-const getRoleColor = (role: string) => {
-  switch (role) {
-    case 'director_multimedia': return 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300';
-    case 'encargado_proyeccion': return 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300';
-    case 'encargado_streaming': return 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300';
-    case 'camarografo': return 'bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300';
-    default: return 'bg-gray-100 text-gray-700';
-  }
+const SECTION_STYLE: Record<MultimediaSectionKey, { icon: typeof Monitor; iconClass: string; selected: string; badge: string }> = {
+  director: { icon: Monitor, iconClass: 'text-purple-500', selected: 'border-purple-500 bg-purple-50 dark:bg-purple-950', badge: 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300' },
+  proyeccion: { icon: Projector, iconClass: 'text-blue-500', selected: 'border-blue-500 bg-blue-50 dark:bg-blue-950', badge: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300' },
+  streaming: { icon: Video, iconClass: 'text-green-500', selected: 'border-green-500 bg-green-50 dark:bg-green-950', badge: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' },
+  camaras: { icon: Camera, iconClass: 'text-orange-500', selected: 'border-orange-500 bg-orange-50 dark:bg-orange-950', badge: 'bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300' },
 };
 
 const MultimediaReplacementRequest = () => {
-  const photoFor = useMemberPhotos();
+  const { members: directory, byId, isLoading: directoryLoading } = useMemberDirectory();
+  const sections = multimediaSections(directory);
   const [services, setServices] = useState<Service[]>([]);
   const [selectedService, setSelectedService] = useState<string>('');
   const [selectedMember, setSelectedMember] = useState<string>('');
@@ -178,7 +78,7 @@ const MultimediaReplacementRequest = () => {
       return;
     }
 
-    const member = MULTIMEDIA_STAFF.find(m => m.id === selectedMember);
+    const section = sections.find(sec => sec.members.some(m => m.id === selectedMember));
 
     try {
       setSubmitting(true);
@@ -189,7 +89,7 @@ const MultimediaReplacementRequest = () => {
           service_id: selectedService,
           original_member_id: selectedMember,
           replacement_member_id: selectedReplacement,
-          role: member?.roleLabel || 'Multimedia',
+          role: section?.title || 'Multimedia',
           reason: reason || null,
           status: 'pending',
           expires_at: addDays(new Date(), 1).toISOString()
@@ -248,25 +148,18 @@ const MultimediaReplacementRequest = () => {
   };
 
   const getMemberName = (id: string) => {
-    return MULTIMEDIA_STAFF.find(m => m.id === id)?.name || 'Desconocido';
+    const member = byId.get(id);
+    return member ? fullName(member) : 'Desconocido';
   };
 
-  const selectedMemberData = MULTIMEDIA_STAFF.find(m => m.id === selectedMember);
-  
-  // Get available replacements (same role members, excluding selected)
-  const availableReplacements = selectedMemberData 
-    ? MULTIMEDIA_STAFF.filter(m => m.role === selectedMemberData.role && m.id !== selectedMember)
+  const selectedSection = sections.find(sec => sec.members.some(m => m.id === selectedMember));
+
+  // Same role, excluding the person who needs the replacement
+  const availableReplacements = selectedSection
+    ? selectedSection.members.filter(m => m.id !== selectedMember)
     : [];
 
-  // Group staff by role for display
-  const groupedStaff = {
-    director: MULTIMEDIA_STAFF.filter(m => m.role === 'director_multimedia'),
-    proyeccion: MULTIMEDIA_STAFF.filter(m => m.role === 'encargado_proyeccion'),
-    streaming: MULTIMEDIA_STAFF.filter(m => m.role === 'encargado_streaming'),
-    camarografos: MULTIMEDIA_STAFF.filter(m => m.role === 'camarografo'),
-  };
-
-  if (loading) {
+  if (loading || directoryLoading) {
     return (
       <div className="flex items-center justify-center p-8">
         <RefreshCw className="w-6 h-6 animate-spin text-primary" />
@@ -303,177 +196,41 @@ const MultimediaReplacementRequest = () => {
       {/* Staff by Category */}
       {selectedService && (
         <div className="space-y-4">
-          {/* Director */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Monitor className="w-4 h-4 text-purple-500" />
-                Director Multimedia
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {groupedStaff.director.map(member => {
-                  const RoleIcon = getRoleIcon(member.role);
-                  return (
-                    <div
-                      key={member.id}
-                      onClick={() => {
-                        setSelectedMember(member.id);
-                        setSelectedReplacement('');
-                      }}
-                      className={`p-3 rounded-lg border-2 cursor-pointer transition-all text-center ${
-                        selectedMember === member.id 
-                          ? 'border-purple-500 bg-purple-50 dark:bg-purple-950' 
-                          : 'border-transparent bg-muted/50 hover:bg-muted'
-                      }`}
-                    >
-                      <Avatar className="w-12 h-12 mx-auto mb-2">
-                        <AvatarImage src={photoFor(member.id, member.name, member.photo_url)} alt={member.name} />
-                        <AvatarFallback className="text-xs">
-                          {member.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
-                        </AvatarFallback>
-                      </Avatar>
-                      <p className="font-medium text-xs line-clamp-2">{member.name.split(' ').slice(0, 2).join(' ')}</p>
-                      <Badge className={`text-[10px] mt-1 ${getRoleColor(member.role)}`}>
-                        <RoleIcon className="w-3 h-3 mr-1" />
-                        Director
-                      </Badge>
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Proyección */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Projector className="w-4 h-4 text-blue-500" />
-                Proyección
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {groupedStaff.proyeccion.map(member => {
-                  const RoleIcon = getRoleIcon(member.role);
-                  return (
-                    <div
-                      key={member.id}
-                      onClick={() => {
-                        setSelectedMember(member.id);
-                        setSelectedReplacement('');
-                      }}
-                      className={`p-3 rounded-lg border-2 cursor-pointer transition-all text-center ${
-                        selectedMember === member.id 
-                          ? 'border-blue-500 bg-blue-50 dark:bg-blue-950' 
-                          : 'border-transparent bg-muted/50 hover:bg-muted'
-                      }`}
-                    >
-                      <Avatar className="w-12 h-12 mx-auto mb-2">
-                        <AvatarImage src={photoFor(member.id, member.name, member.photo_url)} alt={member.name} />
-                        <AvatarFallback className="text-xs">
-                          {member.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
-                        </AvatarFallback>
-                      </Avatar>
-                      <p className="font-medium text-xs line-clamp-2">{member.name.split(' ').slice(0, 2).join(' ')}</p>
-                      <Badge className={`text-[10px] mt-1 ${getRoleColor(member.role)}`}>
-                        <RoleIcon className="w-3 h-3 mr-1" />
-                        Proyección
-                      </Badge>
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Streaming */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Video className="w-4 h-4 text-green-500" />
-                Streaming
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {groupedStaff.streaming.map(member => {
-                  const RoleIcon = getRoleIcon(member.role);
-                  return (
-                    <div
-                      key={member.id}
-                      onClick={() => {
-                        setSelectedMember(member.id);
-                        setSelectedReplacement('');
-                      }}
-                      className={`p-3 rounded-lg border-2 cursor-pointer transition-all text-center ${
-                        selectedMember === member.id 
-                          ? 'border-green-500 bg-green-50 dark:bg-green-950' 
-                          : 'border-transparent bg-muted/50 hover:bg-muted'
-                      }`}
-                    >
-                      <Avatar className="w-12 h-12 mx-auto mb-2">
-                        <AvatarImage src={photoFor(member.id, member.name, member.photo_url)} alt={member.name} />
-                        <AvatarFallback className="text-xs">
-                          {member.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
-                        </AvatarFallback>
-                      </Avatar>
-                      <p className="font-medium text-xs line-clamp-2">{member.name.split(' ').slice(0, 2).join(' ')}</p>
-                      <Badge className={`text-[10px] mt-1 ${getRoleColor(member.role)}`}>
-                        <RoleIcon className="w-3 h-3 mr-1" />
-                        Streaming
-                      </Badge>
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Camarógrafos */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Camera className="w-4 h-4 text-orange-500" />
-                Camarógrafos
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {groupedStaff.camarografos.map(member => {
-                  const RoleIcon = getRoleIcon(member.role);
-                  return (
-                    <div
-                      key={member.id}
-                      onClick={() => {
-                        setSelectedMember(member.id);
-                        setSelectedReplacement('');
-                      }}
-                      className={`p-3 rounded-lg border-2 cursor-pointer transition-all text-center ${
-                        selectedMember === member.id 
-                          ? 'border-orange-500 bg-orange-50 dark:bg-orange-950' 
-                          : 'border-transparent bg-muted/50 hover:bg-muted'
-                      }`}
-                    >
-                      <Avatar className="w-12 h-12 mx-auto mb-2">
-                        <AvatarImage src={photoFor(member.id, member.name, member.photo_url)} alt={member.name} />
-                        <AvatarFallback className="text-xs">
-                          {member.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
-                        </AvatarFallback>
-                      </Avatar>
-                      <p className="font-medium text-xs line-clamp-2">{member.name.split(' ').slice(0, 2).join(' ')}</p>
-                      <Badge className={`text-[10px] mt-1 ${getRoleColor(member.role)}`}>
-                        <RoleIcon className="w-3 h-3 mr-1" />
-                        Cámara
-                      </Badge>
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
+          {sections.filter(sec => sec.members.length > 0).map(section => {
+            const style = SECTION_STYLE[section.key];
+            const SectionIcon = style.icon;
+            return (
+              <Card key={section.key}>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <SectionIcon className={`w-4 h-4 ${style.iconClass}`} />
+                    {section.title}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                    {section.members.map(member => (
+                      <MemberChoiceCard
+                        key={member.id}
+                        member={member}
+                        selected={selectedMember === member.id}
+                        selectedClassName={style.selected}
+                        onSelect={() => {
+                          setSelectedMember(member.id);
+                          setSelectedReplacement('');
+                        }}
+                      >
+                        <Badge className={`text-[10px] mt-1 ${style.badge}`}>
+                          <SectionIcon className="w-3 h-3 mr-1" />
+                          {cargoLabel(member.cargo)}
+                        </Badge>
+                      </MemberChoiceCard>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -486,29 +243,20 @@ const MultimediaReplacementRequest = () => {
               Personal Disponible para Reemplazo
             </CardTitle>
             <CardDescription>
-              Selecciona quién hará el reemplazo de {selectedMemberData?.name}
+              Selecciona quién hará el reemplazo de {getMemberName(selectedMember)}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
               {availableReplacements.map(member => (
-                <div
+                <MemberChoiceCard
                   key={member.id}
-                  onClick={() => setSelectedReplacement(member.id)}
-                  className={`p-3 rounded-lg border-2 cursor-pointer transition-all text-center ${
-                    selectedReplacement === member.id 
-                      ? 'border-green-500 bg-green-50 dark:bg-green-950' 
-                      : 'border-transparent bg-muted/50 hover:bg-muted'
-                  }`}
-                >
-                  <Avatar className="w-12 h-12 mx-auto mb-2">
-                    <AvatarImage src={photoFor(member.id, member.name, member.photo_url)} alt={member.name} />
-                    <AvatarFallback className="text-xs">
-                      {member.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
-                    </AvatarFallback>
-                  </Avatar>
-                  <p className="font-medium text-xs line-clamp-2">{member.name.split(' ').slice(0, 2).join(' ')}</p>
-                </div>
+                  member={member}
+                  disableOnLeave
+                  selected={selectedReplacement === member.id}
+                  selectedClassName="border-green-500 bg-green-50 dark:bg-green-950"
+                  onSelect={() => setSelectedReplacement(member.id)}
+                />
               ))}
             </div>
           </CardContent>
@@ -538,7 +286,7 @@ const MultimediaReplacementRequest = () => {
 
             <div className="p-4 bg-muted/50 rounded-lg">
               <p className="text-sm">
-                <strong>Resumen:</strong> {getMemberName(selectedMember)} ({selectedMemberData?.roleLabel}) será reemplazado/a por{' '}
+                <strong>Resumen:</strong> {getMemberName(selectedMember)} ({selectedSection?.title}) será reemplazado/a por{' '}
                 <strong>{getMemberName(selectedReplacement)}</strong>
               </p>
             </div>
