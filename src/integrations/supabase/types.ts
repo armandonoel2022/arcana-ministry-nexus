@@ -1067,6 +1067,111 @@ export type Database = {
         }
         Relationships: []
       }
+      floor_replacement_requests: {
+        Row: {
+          created_at: string
+          id: string
+          original_member_id: string
+          reason: string | null
+          replacement_member_id: string
+          requested_by: string
+          responded_at: string | null
+          responded_by: string | null
+          service_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          original_member_id: string
+          reason?: string | null
+          replacement_member_id: string
+          requested_by?: string
+          responded_at?: string | null
+          responded_by?: string | null
+          service_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          original_member_id?: string
+          reason?: string | null
+          replacement_member_id?: string
+          requested_by?: string
+          responded_at?: string | null
+          responded_by?: string | null
+          service_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "floor_replacement_requests_original_member_id_fkey"
+            columns: ["original_member_id"]
+            isOneToOne: false
+            referencedRelation: "floor_team_members"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "floor_replacement_requests_replacement_member_id_fkey"
+            columns: ["replacement_member_id"]
+            isOneToOne: false
+            referencedRelation: "floor_team_members"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "floor_replacement_requests_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      floor_team_members: {
+        Row: {
+          created_at: string
+          manager_user_id: string | null
+          member_id: string
+          team_role: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          manager_user_id?: string | null
+          member_id: string
+          team_role: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          manager_user_id?: string | null
+          member_id?: string
+          team_role?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "floor_team_members_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "floor_team_members_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "members_basic"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       frequent_contacts: {
         Row: {
           contact_id: string
@@ -3712,6 +3817,7 @@ export type Database = {
         Args: { _campaign_id: string; _user_id: string }
         Returns: boolean
       }
+      can_manage_floor: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_manage_rehearsal_file: {
         Args: { object_name: string }
         Returns: boolean
