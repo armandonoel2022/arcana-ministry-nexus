@@ -15,5 +15,5 @@
 - [ ] Verify the replacement lists as a signed-in member inside the app — blocked because no test session can be created for the user-managed sign-in (checked with simulated data only).
 - [ ] Service overlay (weekend service image) still uses a fixed list of singers per group — waiting for the user's go-ahead to connect it to the saved groups.
 - [x] WhatsApp images asking each leader to validate their team (directors, musicians, multimedia, Piso, voices), saved in Files.
-- [ ] Create the Dirección de Piso replacement screen — waiting for the user's go-ahead and Ruth's confirmation of the team.
+- [ ] Create and check the Dirección de Piso replacement screen with Robert, Oziel, Uziel and Ruth as director.
 - [ ] Let a member hold more than one role and instrument — waiting for the user's go-ahead.
