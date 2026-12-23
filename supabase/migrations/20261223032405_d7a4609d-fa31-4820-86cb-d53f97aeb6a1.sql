@@ -1,0 +1,4 @@
+ALTER FUNCTION public.can_manage_floor() SECURITY INVOKER;
+ALTER POLICY floor_team_read ON public.floor_team_members USING (EXISTS(SELECT 1 FROM public.profiles WHERE id=(select auth.uid()) AND is_approved=true));
+ALTER POLICY floor_requests_read ON public.floor_replacement_requests USING(EXISTS(SELECT 1 FROM public.profiles WHERE id=(select auth.uid()) AND is_approved=true) AND (requested_by=(select auth.uid()) OR (select public.can_manage_floor())));
+ALTER POLICY floor_requests_create ON public.floor_replacement_requests WITH CHECK(requested_by=(select auth.uid()) AND EXISTS(SELECT 1 FROM public.profiles WHERE id=(select auth.uid()) AND is_approved=true));
