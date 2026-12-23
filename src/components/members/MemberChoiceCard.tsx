@@ -42,7 +42,7 @@ export const MemberChoiceCard = ({
     >
       <Avatar className={cn('w-14 h-14 mb-2', leave && 'grayscale')}>
         <AvatarImage src={member.photo_url || undefined} alt={name} className="object-cover" />
-        <AvatarFallback className="text-xs">{initialsOf(name)}</AvatarFallback>
+        <AvatarFallback aria-hidden="true" className="text-xs">{initialsOf(name)}</AvatarFallback>
       </Avatar>
       <p className={cn('font-medium text-xs break-words w-full', leave && 'text-muted-foreground')}>{name}</p>
       {children}

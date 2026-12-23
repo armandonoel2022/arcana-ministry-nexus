@@ -1,3 +1,5 @@
+import { AdditionalMemberRoles } from './AdditionalMemberRoles';
+import { useQueryClient, useQuery } from '@tanstack/react-query';
 import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -71,6 +73,8 @@ interface EditMemberFormProps {
 }
 
 const EditMemberForm = ({ member, onSuccess }: EditMemberFormProps) => {
+  const queryClient = useQueryClient();
+  const [additionalRoles, setAdditionalRoles] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string>(member.photo_url || '');
@@ -100,6 +104,8 @@ const EditMemberForm = ({ member, onSuccess }: EditMemberFormProps) => {
     },
   });
 
+  const rolesQuery = useQuery({ queryKey: ['member-ministry-roles', member.id], queryFn: async () => { const {data,error} = await supabase.from('member_ministry_roles').select('ministry_role').eq('member_id',member.id); if(error) throw error; return data.map(r => r.ministry_role); } });
+  useEffect(() => { if (rolesQuery.data) setAdditionalRoles(rolesQuery.data); }, [rolesQuery.data]);
   // Fetch worship groups and current membership
   useEffect(() => {
     const fetchWorshipGroups = async () => {
@@ -186,9 +192,7 @@ const EditMemberForm = ({ member, onSuccess }: EditMemberFormProps) => {
       }
 
       // Update member
-      const { error: updateError } = await supabase
-        .from('members')
-        .update({
+      const { error: updateError } = await supabase.rpc('save_member_with_roles', { p_member_id: member.id, p_details: {
           nombres: data.nombres,
           apellidos: data.apellidos,
           cargo: data.cargo,
@@ -204,8 +208,7 @@ const EditMemberForm = ({ member, onSuccess }: EditMemberFormProps) => {
           tipo_sangre: data.tipo_sangre || null,
           contacto_emergencia: data.contacto_emergencia || null,
           photo_url: photoUrl,
-        })
-        .eq('id', member.id);
+        }, p_roles: additionalRoles });
 
       if (updateError) throw updateError;
 
@@ -246,6 +249,7 @@ const EditMemberForm = ({ member, onSuccess }: EditMemberFormProps) => {
         description: "Integrante actualizado correctamente",
       });
 
+      await Promise.all(['member-directory', 'member-ministry-roles', 'floor-replacements'].map(key => queryClient.invalidateQueries({queryKey:[key]})));
       onSuccess?.();
     } catch (error) {
       console.error('Error updating member:', error);
@@ -413,6 +417,8 @@ const EditMemberForm = ({ member, onSuccess }: EditMemberFormProps) => {
             />
           </div>
 
+{rolesQuery.isError && <p role="alert" className="text-destructive">No se pudieron cargar los cargos adicionales. Cierra y vuelve a abrir la ficha antes de guardar.</p>}
+          <AdditionalMemberRoles options={roles} value={additionalRoles} onChange={setAdditionalRoles} />
           {/* Worship Group Assignment Section */}
           <div className="space-y-4 p-4 bg-blue-50 rounded-lg border">
             <h3 className="text-lg font-semibold text-blue-900">Asignación a Grupo de Alabanza</h3>
@@ -552,9 +558,9 @@ const EditMemberForm = ({ member, onSuccess }: EditMemberFormProps) => {
               name="voz_instrumento"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Voz/Instrumento</FormLabel>
+                  <FormLabel>Voz/Instrumentos</FormLabel>
                   <FormControl>
-                    <Input placeholder="Ej: Soprano, Guitarra, Piano" {...field} />
+                    <Input placeholder="Ej: Piano; Bajo; Guitarra Eléctrica" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -631,7 +637,7 @@ const EditMemberForm = ({ member, onSuccess }: EditMemberFormProps) => {
             )}
           />
 
-          <Button type="submit" disabled={loading} className="w-full">
+          <Button type="submit" disabled={loading || rolesQuery.isLoading || rolesQuery.isError} className="w-full">
             {loading ? (
               <>
                 <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>

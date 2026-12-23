@@ -139,14 +139,11 @@ const DirectorChangeRequest: React.FC<DirectorChangeRequestProps> = ({
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      // Obtener TODOS los directores de alabanza de la tabla members
-      const { data: membersData, error: membersError } = await supabase
-        .from('members')
-        .select('id, nombres, apellidos, celular, email')
-        .in('cargo', ['director_alabanza', 'directora_alabanza', 'pastor'])
-        .eq('is_active', true);
-
+      const { data: rows, error: membersError } = await supabase.rpc('get_member_directory_with_roles');
       if (membersError) throw membersError;
+      const directorIds = (rows ?? []).filter(m => m.is_active && [m.cargo, ...(m.cargos ?? [])].some(r => ['director_alabanza','directora_alabanza','pastor'].includes(r))).map(m => m.id);
+      const { data: membersData, error: contactsError } = await supabase.from('members').select('id,nombres,apellidos,celular,email').in('id', directorIds);
+      if (contactsError) throw contactsError;
 
       // Obtener el perfil del usuario actual para excluirlo
       const { data: currentProfile } = await supabase

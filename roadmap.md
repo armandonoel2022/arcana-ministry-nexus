@@ -15,5 +15,9 @@
 - [ ] Verify the replacement lists as a signed-in member inside the app — blocked because no test session can be created for the user-managed sign-in (checked with simulated data only).
 - [ ] Service overlay (weekend service image) still uses a fixed list of singers per group — waiting for the user's go-ahead to connect it to the saved groups.
 - [x] WhatsApp images asking each leader to validate their team (directors, musicians, multimedia, Piso, voices), saved in Files.
-- [ ] Create and check the Dirección de Piso replacement screen with Robert, Oziel, Uziel and Ruth as director.
-- [ ] Let a member hold more than one role and instrument in their record, preserving existing assignments.
+- [x] Create and check the Dirección de Piso replacement screen with Robert, Oziel, Uziel and Ruth as director.
+- [x] Let a member hold more than one role and instrument in their record, preserving existing assignments.
+
+- [x] Generate and inspect two ARCANA walkthrough images: home/repertoire and selection/semaphore/song structure.
+
+- [ ] Verify Piso submission/approval and multi-role saves with real signed-in accounts — blocked by user-managed sign-in; isolated browser and mocked tests passed.

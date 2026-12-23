@@ -50,3 +50,17 @@ describe('multimedia and voices', () => {
     expect(voiceOf(member({ voz_instrumento: 'Otro' }))).toBe('');
   });
 });
+
+describe('multiple assignments', () => {
+  it('keeps multimedia roles even when the primary role belongs to another team', () => {
+    const m=member({id:'multi',grupo:'danza',cargo:'directora_danza',cargos:['encargado_streaming']});
+    expect(multimediaSections([m]).find(s=>s.key==='streaming')?.members).toEqual([m]);
+  });
+  it('allows a pastor to cover an instrument without belonging to the music team', () => {
+    expect(musiciansOf([member({id:'pastor',cargo:'pastor',grupo:'directiva',voz_instrumento:'Piano'})]).map(m=>m.id)).toEqual(['pastor']);
+  });
+  it('finds substitutes for the selected second instrument', () => {
+    const a=member({id:'a',voz_instrumento:'Piano; Bajo'}); const b=member({id:'b',voz_instrumento:'Bajo'});
+    expect(musicianSubstitutes([a,b],a,'Bajo').map(m=>m.id)).toEqual(['b']);
+  });
+});

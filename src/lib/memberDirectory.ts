@@ -7,6 +7,7 @@ export interface DirectoryMember {
   apellidos: string | null;
   photo_url: string | null;
   cargo: string | null;
+  cargos?: string[];
   grupo: string | null;
   voz_instrumento: string | null;
   is_active: boolean;
@@ -41,6 +42,10 @@ export function leaveBadge(member: Pick<DirectoryMember, 'on_leave' | 'leave_typ
 }
 
 const CARGO_LABELS: Record<string, string> = {
+  director_piso: 'Directora de Piso',
+  directora_danza: 'Directora de Danza',
+  encargado_piso: 'Encargado de Piso',
+  encargada_piso: 'Encargada de Piso',
   pastor: 'Pastor',
   pastora: 'Pastora',
   director_alabanza: 'Director de Alabanza',
@@ -81,7 +86,7 @@ const INSTRUMENT_NAMES: Record<string, string> = {
 };
 
 export function instrumentsOf(member: Pick<DirectoryMember, 'id' | 'voz_instrumento'>): string[] {
-  if (INSTRUMENT_OVERRIDES[member.id]) return INSTRUMENT_OVERRIDES[member.id];
+  if (!member.voz_instrumento?.trim() && INSTRUMENT_OVERRIDES[member.id]) return INSTRUMENT_OVERRIDES[member.id];
   return (member.voz_instrumento ?? '')
     .split(/[;,/]/)
     .map((part) => part.trim())
@@ -95,13 +100,13 @@ export function musiciansOf(members: DirectoryMember[]): DirectoryMember[] {
     (m) =>
       m.is_active &&
       instrumentsOf(m).length > 0 &&
-      (m.grupo === 'musicos' || m.cargo === 'musico' || m.cargo === 'director_musical' || !!INSTRUMENT_OVERRIDES[m.id]),
+      (instrumentsOf(m).some(i => Object.values(INSTRUMENT_NAMES).includes(i)) || (m.cargos ?? []).some(r => ['musico', 'director_musical'].includes(r)) || m.grupo === 'musicos' || m.cargo === 'musico' || m.cargo === 'director_musical' || !!INSTRUMENT_OVERRIDES[m.id]),
   );
 }
 
 /** Who can cover for a musician: others who play the same instrument. People on leave stay listed but are not eligible. */
-export function musicianSubstitutes(members: DirectoryMember[], musician: DirectoryMember): DirectoryMember[] {
-  const instrument = instrumentsOf(musician)[0];
+export function musicianSubstitutes(members: DirectoryMember[], musician: DirectoryMember, selectedInstrument?: string): DirectoryMember[] {
+  const instrument = selectedInstrument || instrumentsOf(musician)[0];
   return musiciansOf(members).filter((m) => m.id !== musician.id && instrumentsOf(m).includes(instrument));
 }
 
@@ -117,10 +122,10 @@ const MULTIMEDIA_SECTIONS = [
 export type MultimediaSectionKey = (typeof MULTIMEDIA_SECTIONS)[number]['key'];
 
 export function multimediaSections(members: DirectoryMember[]) {
-  const staff = members.filter((m) => m.is_active && m.grupo === 'multimedia');
+  const staff = members.filter((m) => m.is_active);
   return MULTIMEDIA_SECTIONS.map((section) => ({
     key: section.key,
     title: section.title,
-    members: staff.filter((m) => (section.cargos as readonly string[]).includes(m.cargo ?? '')),
+    members: staff.filter((m) => [m.cargo, ...(m.cargos ?? [])].some(role => (section.cargos as readonly string[]).includes(role ?? ''))),
   }));
 }

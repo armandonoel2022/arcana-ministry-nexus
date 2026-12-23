@@ -1,0 +1,22 @@
+CREATE TABLE public.member_ministry_roles(member_id uuid NOT NULL REFERENCES public.members(id) ON DELETE CASCADE, ministry_role text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(member_id,ministry_role));
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.member_ministry_roles TO authenticated; GRANT ALL ON public.member_ministry_roles TO service_role;
+ALTER TABLE public.member_ministry_roles ENABLE ROW LEVEL SECURITY;
+CREATE POLICY ministry_roles_read ON public.member_ministry_roles FOR SELECT TO authenticated USING(EXISTS(SELECT 1 FROM public.profiles WHERE id=(select auth.uid()) AND is_approved=true));
+CREATE POLICY ministry_roles_admin ON public.member_ministry_roles FOR ALL TO authenticated USING((select public.has_role(auth.uid(),'admin'::public.app_role))) WITH CHECK((select public.has_role(auth.uid(),'admin'::public.app_role)));
+INSERT INTO public.member_ministry_roles(member_id,ministry_role) SELECT id,cargo::text FROM public.members WHERE cargo IS NOT NULL;
+INSERT INTO public.member_ministry_roles(member_id,ministry_role) VALUES ('3e84b359-84f1-4f5f-9f8e-8cca73a9eb81','director_piso'),('880d8dc5-ec1d-470a-a765-53101230edb6','encargado_piso') ON CONFLICT DO NOTHING;
+CREATE FUNCTION public.get_member_directory_with_roles() RETURNS TABLE(id uuid,nombres text,apellidos text,photo_url text,cargo text,grupo text,voz_instrumento text,is_active boolean,on_leave boolean,leave_type text,cargos text[]) LANGUAGE sql STABLE SECURITY INVOKER SET search_path=public AS $$ SELECT d.*,ARRAY(SELECT r.ministry_role FROM public.member_ministry_roles r WHERE r.member_id=d.id ORDER BY r.ministry_role) FROM public.get_member_directory() d $$;
+REVOKE ALL ON FUNCTION public.get_member_directory_with_roles() FROM PUBLIC,anon; GRANT EXECUTE ON FUNCTION public.get_member_directory_with_roles() TO authenticated;
+CREATE FUNCTION public.save_member_with_roles(p_member_id uuid,p_details jsonb,p_roles text[]) RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path=public AS $$ DECLARE m public.members; result_id uuid; BEGIN
+IF NOT public.has_role(auth.uid(),'admin'::public.app_role) THEN RAISE EXCEPTION 'Solo administradores pueden editar integrantes'; END IF;
+IF p_member_id IS NOT NULL THEN SELECT * INTO m FROM public.members WHERE id=p_member_id; IF NOT FOUND THEN RAISE EXCEPTION 'Integrante no encontrado'; END IF; END IF;
+m:=jsonb_populate_record(m,p_details - 'id' - 'created_at' - 'updated_at');
+IF nullif(trim(m.nombres),'') IS NULL OR nullif(trim(m.apellidos),'') IS NULL OR m.cargo IS NULL THEN RAISE EXCEPTION 'Completa nombre, apellidos y cargo principal'; END IF;
+IF EXISTS(SELECT 1 FROM unnest(coalesce(p_roles,'{}'::text[])) r WHERE r<>'director_piso' AND NOT (r=ANY(enum_range(NULL::public.member_role)::text[]))) THEN RAISE EXCEPTION 'Cargo ministerial no válido'; END IF;
+IF p_member_id IS NULL THEN INSERT INTO public.members(nombres,apellidos,cargo,fecha_nacimiento,telefono,celular,email,direccion,referencias,grupo,persona_reporte,voz_instrumento,tipo_sangre,contacto_emergencia,photo_url) VALUES(m.nombres,m.apellidos,m.cargo,m.fecha_nacimiento,m.telefono,m.celular,m.email,m.direccion,m.referencias,m.grupo,m.persona_reporte,m.voz_instrumento,m.tipo_sangre,m.contacto_emergencia,m.photo_url) RETURNING id INTO result_id;
+ELSE UPDATE public.members SET nombres=m.nombres,apellidos=m.apellidos,cargo=m.cargo,fecha_nacimiento=m.fecha_nacimiento,telefono=m.telefono,celular=m.celular,email=m.email,direccion=m.direccion,referencias=m.referencias,grupo=m.grupo,persona_reporte=m.persona_reporte,voz_instrumento=m.voz_instrumento,tipo_sangre=m.tipo_sangre,contacto_emergencia=m.contacto_emergencia,photo_url=m.photo_url,updated_at=now() WHERE id=p_member_id; result_id:=p_member_id; END IF;
+DELETE FROM public.member_ministry_roles WHERE member_id=result_id;
+INSERT INTO public.member_ministry_roles(member_id,ministry_role) SELECT result_id,r FROM (SELECT DISTINCT unnest(coalesce(p_roles,'{}'::text[]) || ARRAY[m.cargo::text]) r) roles;
+RETURN result_id; END $$;
+REVOKE ALL ON FUNCTION public.save_member_with_roles(uuid,jsonb,text[]) FROM PUBLIC,anon; GRANT EXECUTE ON FUNCTION public.save_member_with_roles(uuid,jsonb,text[]) TO authenticated;
+CREATE TRIGGER ministry_roles_updated BEFORE UPDATE ON public.member_ministry_roles FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();

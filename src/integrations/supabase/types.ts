@@ -1686,6 +1686,43 @@ export type Database = {
           },
         ]
       }
+      member_ministry_roles: {
+        Row: {
+          created_at: string
+          member_id: string
+          ministry_role: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          member_id: string
+          ministry_role: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          member_id?: string
+          ministry_role?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_ministry_roles_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_ministry_roles_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members_basic"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       members: {
         Row: {
           apellidos: string
@@ -3858,6 +3895,22 @@ export type Database = {
           voz_instrumento: string
         }[]
       }
+      get_member_directory_with_roles: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          apellidos: string
+          cargo: string
+          cargos: string[]
+          grupo: string
+          id: string
+          is_active: boolean
+          leave_type: string
+          nombres: string
+          on_leave: boolean
+          photo_url: string
+          voz_instrumento: string
+        }[]
+      }
       get_spanish_month_name: { Args: { date_input: string }; Returns: string }
       get_user_roles: {
         Args: { _user_id: string }
@@ -4024,6 +4077,10 @@ export type Database = {
       process_service_notifications: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      save_member_with_roles: {
+        Args: { p_details: Json; p_member_id: string; p_roles: string[] }
+        Returns: string
       }
       send_push_notification: {
         Args: {

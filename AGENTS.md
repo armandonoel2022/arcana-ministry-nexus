@@ -4,3 +4,5 @@
 - Keep access-page controls in normal document flow inside a scrollable viewport, with login and registration selectors above the form; why: fixed-height forms and gesture-triggered panels hide essential actions on small screens.
 - Animate page, tab and shared-element changes through `runViewTransition` in `src/lib/viewTransition.ts`; why: it falls back to an instant update on browsers without view transitions and respects reduced motion.
 - Read member names, photos, roles and today's leave status through `useMemberDirectory` (RPC `get_member_directory`), and render selectable members with `MemberChoiceCard`; why: hardcoded rosters drifted from the members records and the `members` table is not readable by regular accounts.
+
+- Keep ministry assignments in `member_ministry_roles`, separate from account access roles, and save member details with `save_member_with_roles`; why: multiple ministry functions must not grant privileges or partially overwrite the record.

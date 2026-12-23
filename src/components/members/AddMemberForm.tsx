@@ -1,3 +1,5 @@
+import { AdditionalMemberRoles } from './AdditionalMemberRoles';
+import { useQueryClient, useQuery } from '@tanstack/react-query';
 
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -52,6 +54,8 @@ interface AddMemberFormProps {
 }
 
 const AddMemberForm = ({ onSuccess }: AddMemberFormProps) => {
+  const queryClient = useQueryClient();
+  const [additionalRoles, setAdditionalRoles] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string>('');
@@ -117,9 +121,7 @@ const AddMemberForm = ({ onSuccess }: AddMemberFormProps) => {
     setLoading(true);
     try {
       // Insert member first
-      const { data: memberData, error: memberError } = await supabase
-        .from('members')
-        .insert([{
+      const { data: savedId, error: memberError } = await supabase.rpc('save_member_with_roles', { p_member_id: null, p_details: {
           nombres: data.nombres,
           apellidos: data.apellidos,
           cargo: data.cargo,
@@ -134,9 +136,8 @@ const AddMemberForm = ({ onSuccess }: AddMemberFormProps) => {
           voz_instrumento: data.voz_instrumento || null,
           tipo_sangre: data.tipo_sangre || null,
           contacto_emergencia: data.contacto_emergencia || null,
-        }])
-        .select()
-        .single();
+        }, p_roles: additionalRoles });
+      const memberData = savedId ? {id:savedId} : null;
 
       if (memberError) throw memberError;
 
@@ -167,8 +168,10 @@ const AddMemberForm = ({ onSuccess }: AddMemberFormProps) => {
       });
 
       form.reset();
+      setAdditionalRoles([]);
       setPhotoFile(null);
       setPhotoPreview('');
+      await Promise.all(['member-directory', 'member-ministry-roles', 'floor-replacements'].map(key => queryClient.invalidateQueries({queryKey:[key]})));
       onSuccess?.();
     } catch (error) {
       console.error('Error adding member:', error);
@@ -351,6 +354,7 @@ const AddMemberForm = ({ onSuccess }: AddMemberFormProps) => {
               />
             </div>
 
+<AdditionalMemberRoles options={roles} value={additionalRoles} onChange={setAdditionalRoles} />
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <FormField
                 control={form.control}
@@ -429,9 +433,9 @@ const AddMemberForm = ({ onSuccess }: AddMemberFormProps) => {
                 name="voz_instrumento"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Voz/Instrumento</FormLabel>
+                    <FormLabel>Voz/Instrumentos</FormLabel>
                     <FormControl>
-                      <Input placeholder="Ej: Soprano, Guitarra, Piano" {...field} />
+                      <Input placeholder="Ej: Piano; Bajo; Guitarra Eléctrica" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

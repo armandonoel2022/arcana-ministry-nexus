@@ -1,0 +1,4 @@
+import { Checkbox } from '@/components/ui/checkbox';
+export function AdditionalMemberRoles({ options, value, onChange }: { options: {value:string;label:string}[]; value:string[]; onChange:(roles:string[])=>void }) {
+  return <fieldset className="space-y-3 rounded-lg border p-4"><legend className="px-2 font-semibold">Cargos adicionales</legend><p className="text-sm text-muted-foreground">Mantén el cargo principal y marca las demás funciones. Estos cargos no otorgan permisos de administrador.</p><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{[...options,{value:'director_piso',label:'Dirección de Piso'}].map(r => <label key={r.value} className="flex items-center gap-2 text-sm"><Checkbox checked={value.includes(r.value)} onCheckedChange={v => onChange(v ? [...value,r.value] : value.filter(x => x !== r.value))} />{r.label}</label>)}</div></fieldset>;
+}

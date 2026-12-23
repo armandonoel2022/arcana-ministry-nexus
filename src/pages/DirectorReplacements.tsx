@@ -11,7 +11,9 @@ import MultimediaReplacementRequest from "@/components/replacements/MultimediaRe
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessageSquare, History } from "lucide-react";
 
-type ReplacementMode = 'selector' | 'director' | 'voice' | 'musician' | 'multimedia';
+import FloorReplacementRequest from '@/components/replacements/FloorReplacementRequest';
+
+type ReplacementMode = 'selector' | 'director' | 'voice' | 'musician' | 'multimedia' | 'floor';
 
 const DirectorReplacements = () => {
   const [mode, setMode] = useState<ReplacementMode>('selector');
@@ -92,6 +94,7 @@ const DirectorReplacements = () => {
             </p>
           </CardContent>
         </Card>
+        <Button variant="outline" className="h-auto min-h-32 flex flex-col gap-2 border-2" onClick={() => setMode('floor')}><UserCheck className="w-8 h-8 text-primary" /><span className="font-bold">Dirección de Piso</span><span>Equipo y suplentes</span></Button>
       </div>
     </div>
   );
@@ -135,6 +138,7 @@ const DirectorReplacements = () => {
       case 'voice': return 'Reemplazo de Voces';
       case 'musician': return 'Reemplazo de Músicos';
       case 'multimedia': return 'Reemplazo de Multimedia';
+      case 'floor': return 'Reemplazo de Dirección de Piso';
       default: return 'Reemplazos';
     }
   };
@@ -172,7 +176,7 @@ const DirectorReplacements = () => {
           {getIcon()}
         </div>
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold arcana-gradient-text truncate">{getTitle()}</h1>
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold arcana-gradient-text break-words">{getTitle()}</h1>
           <p className="text-xs sm:text-sm text-muted-foreground truncate">Gestión de solicitudes</p>
         </div>
       </div>
@@ -181,6 +185,7 @@ const DirectorReplacements = () => {
       {mode === 'voice' && <VoiceReplacementRequest />}
       {mode === 'musician' && <MusicianReplacementRequest />}
       {mode === 'multimedia' && <MultimediaReplacementRequest />}
+      {mode === 'floor' && <FloorReplacementRequest />}
     </div>
   );
 };

@@ -27,6 +27,7 @@ const MusicianReplacementRequest = () => {
   const [services, setServices] = useState<Service[]>([]);
   const [selectedService, setSelectedService] = useState<string>('');
   const [selectedMusician, setSelectedMusician] = useState<string>('');
+  const [instrumentChoice, setInstrumentChoice] = useState('');
   const [selectedReplacement, setSelectedReplacement] = useState<string>('');
   const [reason, setReason] = useState('');
   const [pendingRequests, setPendingRequests] = useState<any[]>([]);
@@ -83,7 +84,7 @@ const MusicianReplacementRequest = () => {
           service_id: selectedService,
           original_member_id: selectedMusician,
           replacement_member_id: selectedReplacement,
-          instrument: (musician && instrumentsOf(musician)[0]) || 'Instrumento',
+          instrument: (musician && (instrumentChoice || instrumentsOf(musician)[0])) || 'Instrumento',
           reason: reason || null,
           status: 'pending',
           expires_at: addDays(new Date(), 1).toISOString()
@@ -147,12 +148,12 @@ const MusicianReplacementRequest = () => {
   };
 
   const selectedMusicianData = byId.get(selectedMusician);
-  const selectedInstrument = selectedMusicianData ? instrumentsOf(selectedMusicianData)[0] : '';
-  const availableReplacements = selectedMusicianData ? musicianSubstitutes(directory, selectedMusicianData) : [];
+  const selectedInstrument = selectedMusicianData ? (instrumentChoice || instrumentsOf(selectedMusicianData)[0]) : '';
+  const availableReplacements = selectedMusicianData ? musicianSubstitutes(directory, selectedMusicianData, selectedInstrument) : [];
   const canAnyoneCover = availableReplacements.some(canCover);
 
   // Instruments covered by two available musicians or fewer
-  const trainingWarnings = Array.from(new Set(musicians.flatMap(m => instrumentsOf(m).slice(0, 1))))
+  const trainingWarnings = Array.from(new Set(musicians.flatMap(m => instrumentsOf(m))))
     .map(instrument => ({
       instrument,
       count: musicians.filter(m => canCover(m) && instrumentsOf(m).includes(instrument)).length,
@@ -232,10 +233,11 @@ const MusicianReplacementRequest = () => {
                   selectedClassName="border-purple-500 bg-purple-50 dark:bg-purple-950"
                   onSelect={() => {
                     setSelectedMusician(musician.id);
+                    setInstrumentChoice(instrumentsOf(musician)[0]);
                     setSelectedReplacement('');
                   }}
                 >
-                  <Badge variant="outline" className="text-[10px] mt-1">{instrumentsOf(musician)[0]}</Badge>
+                  <Badge variant="outline" className="text-[10px] mt-1">{instrumentsOf(musician).join(' · ')}</Badge>
                   <p className="text-[10px] text-muted-foreground mt-1">{cargoLabel(musician.cargo)}</p>
                   {!musicianSubstitutes(directory, musician).some(canCover) && (
                     <Badge variant="destructive" className="text-[9px] mt-1">Sin reemplazo</Badge>
@@ -247,6 +249,7 @@ const MusicianReplacementRequest = () => {
         </Card>
       )}
 
+      {selectedMusicianData && instrumentsOf(selectedMusicianData).length > 1 && <Select value={selectedInstrument} onValueChange={v => { setInstrumentChoice(v); setSelectedReplacement(''); }}><SelectTrigger aria-label="Instrumento a cubrir"><SelectValue /></SelectTrigger><SelectContent>{instrumentsOf(selectedMusicianData).map(i => <SelectItem key={i} value={i}>{i}</SelectItem>)}</SelectContent></Select>}
       {/* Available Replacements */}
       {selectedMusician && availableReplacements.length > 0 && (
         <Card>

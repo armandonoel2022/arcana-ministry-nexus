@@ -1,3 +1,5 @@
+import { useMemberDirectory } from '@/hooks/useMemberDirectory';
+import { cargoLabel } from '@/lib/memberDirectory';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -53,6 +55,7 @@ type SortOption = 'creation_date' | 'alphabetical';
 
 const MembersList = () => {
   const navigate = useNavigate();
+  const directory = useMemberDirectory();
   const [members, setMembers] = useState<Member[]>([]);
   const [filteredMembers, setFilteredMembers] = useState<Member[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -97,6 +100,7 @@ const MembersList = () => {
       member.nombres.toLowerCase().includes(searchTerm.toLowerCase()) ||
       member.apellidos.toLowerCase().includes(searchTerm.toLowerCase()) ||
       member.cargo.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (directory.byId.get(member.id)?.cargos ?? []).some(r => cargoLabel(r).toLowerCase().includes(searchTerm.toLowerCase())) ||
       (member.grupo && member.grupo.toLowerCase().includes(searchTerm.toLowerCase()))
     );
 
@@ -274,6 +278,7 @@ const MembersList = () => {
                     <Badge variant="secondary" className="text-xs">
                       {getRoleLabel(member.cargo)}
                     </Badge>
+                    {(directory.byId.get(member.id)?.cargos ?? []).filter(r => r !== member.cargo).map(r => <Badge key={r} variant="secondary" className="text-xs">{cargoLabel(r) || getRoleLabel(r)}</Badge>)}
                     {member.grupo && (
                       <Badge variant="outline" className="text-xs">
                         {getGroupLabel(member.grupo)}

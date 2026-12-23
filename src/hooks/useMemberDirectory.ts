@@ -11,7 +11,7 @@ export function useMemberDirectory() {
     queryFn: async (): Promise<DirectoryMember[]> => {
       const { data, error } = await (supabase.rpc as unknown as (
         fn: string,
-      ) => Promise<{ data: DirectoryMember[] | null; error: unknown }>).call(supabase, 'get_member_directory');
+      ) => Promise<{ data: DirectoryMember[] | null; error: unknown }>).call(supabase, 'get_member_directory_with_roles');
       if (error) throw error;
       return data ?? [];
     },
