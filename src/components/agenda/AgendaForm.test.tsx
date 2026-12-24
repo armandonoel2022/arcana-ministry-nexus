@@ -8,9 +8,22 @@ vi.mock('@/hooks/useMemberDirectory', () => ({useMemberDirectory: () => ({member
   {id:'k', nombres:'Keyla Yanira', apellidos:'Medrano Medrano', cargo:'corista', cargos:['directora_alabanza'], is_active:true, on_leave:false},
   {id:'i', nombres:'Inactivo', cargo:'director_alabanza', is_active:false},
 ], isLoading:false, isError:false})}));
-vi.mock('@/integrations/supabase/client', () => ({supabase:{from:()=>({select:()=>({eq:async()=>({data:[],error:null})}),insert:fixtures.insert})}}));
+vi.mock('@/integrations/supabase/client', () => ({supabase:{auth:{getUser:async()=>({data:{user:{id:'test'}}})},from:()=>({select:()=>({eq:async()=>({data:[],error:null})}),insert:fixtures.insert})}}));
 vi.mock('@/components/notifications/ServiceNotificationOverlay', () => ({default:(props:any)=>{fixtures.preview(props); return <div>Vista del borrador</div>;}}));
 describe('Agenda service draft', () => {
+ it('stores Todos explicitly without sending a non-UUID group id or changing the director',async()=>{
+  fixtures.insert.mockResolvedValue({error:null});
+  render(<AgendaForm onSuccess={()=>{}}/>);
+  fireEvent.change(screen.getByLabelText('Dirige'),{target:{value:'Keyla Yanira Medrano Medrano'}});
+  fireEvent.change(screen.getByLabelText('Servicio'),{target:{value:'Fin de año'}});
+  fireEvent.click(screen.getByRole('button',{name:'Fecha'}));
+  fireEvent.click(await screen.findByRole('gridcell',{name:'31'}));
+  fireEvent.keyDown(screen.getByRole('combobox',{name:'Grupo Asignado'}),{key:'ArrowDown'});
+  fireEvent.click(await screen.findByRole('option',{name:'Todos'}));
+  fireEvent.click(screen.getByRole('button',{name:'Guardar Servicio'}));
+  await waitFor(()=>expect(fixtures.insert).toHaveBeenCalledWith([expect.objectContaining({all_groups:true,assigned_group_id:null,leader:'Keyla Yanira Medrano Medrano'})]));
+  fixtures.insert.mockClear();
+ });
  it.each(['9:00 AM', '9:00 PM'])('allows selecting the special-service preset %s', async (label) => {
   render(<AgendaForm onSuccess={()=>{}}/>);
   fireEvent.keyDown(screen.getByRole('combobox', {name:'Horario predeterminado'}), {key:'ArrowDown'});

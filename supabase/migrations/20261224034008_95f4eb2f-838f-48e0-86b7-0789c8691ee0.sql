@@ -1,0 +1,1 @@
+ALTER TABLE public.services ADD COLUMN all_groups boolean NOT NULL DEFAULT false;

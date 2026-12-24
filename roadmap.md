@@ -32,3 +32,4 @@
 - [ ] Verify song statistics and previews with a real signed-in account — waiting for user-managed sign-in; simulated browser checks passed.
 
 - [x] Agenda creation offers active directors from ministry roles and previews only the unsaved service, without creating notifications.
+- [x] Special services show their saved group roster and selected director; explicit Todos participation is saved separately and shows a banner without voice photos. Preview and save tests passed with simulated data.

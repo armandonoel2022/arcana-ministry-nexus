@@ -110,6 +110,8 @@ export const AgendaForm: React.FC<AgendaFormProps> = ({ onSuccess }) => {
 
       const serviceData = {
         ...restData,
+        assigned_group_id: data.assigned_group_id === 'all' || !data.assigned_group_id ? null : data.assigned_group_id,
+        all_groups: data.assigned_group_id === 'all',
         service_date: serviceDate.toISOString(),
         month_name: monthName,
         created_by: user.user.id,
@@ -289,13 +291,14 @@ export const AgendaForm: React.FC<AgendaFormProps> = ({ onSuccess }) => {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Grupo Asignado</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Seleccionar grupo" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
+                      <SelectItem value="all">Todos</SelectItem>
                       {groups.map((group) => (
                         <SelectItem key={group.id} value={group.id}>
                           {group.name}
@@ -469,7 +472,8 @@ export const AgendaForm: React.FC<AgendaFormProps> = ({ onSuccess }) => {
             service_type: form.getValues('service_type'),
             location: form.getValues('location'),
             special_activity: form.getValues('special_activity') || null,
-            assigned_group_id: form.getValues('assigned_group_id'),
+            assigned_group_id: form.getValues('assigned_group_id') === 'all' ? undefined : form.getValues('assigned_group_id'),
+            all_groups: form.getValues('assigned_group_id') === 'all',
             worship_groups: groups.find(g => g.id === form.getValues('assigned_group_id')),
             director_profile: (() => { const m = directors.find(m => fullName(m) === form.getValues('leader')); return m ? {id: m.id, full_name: fullName(m), photo_url: m.photo_url || undefined} : undefined; })(),
           }}

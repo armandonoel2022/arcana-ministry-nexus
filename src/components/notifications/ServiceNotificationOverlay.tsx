@@ -50,6 +50,8 @@ import { toast } from "sonner";
 import html2canvas from "html2canvas";
 import { saveCanvasImage } from "@/utils/saveImage";
 import { createBroadcastNotification } from "@/services/notificationService";
+import { useMemberDirectory } from '@/hooks/useMemberDirectory';
+import { fullName, voiceOf } from '@/lib/memberDirectory';
 
 interface WeekendService {
   id: string;
@@ -61,6 +63,7 @@ interface WeekendService {
   location: string;
   special_activity: string | null;
   assigned_group_id?: string;
+  all_groups?: boolean;
   worship_groups?: {
     id: string;
     name: string;
@@ -1022,6 +1025,7 @@ const ServiceNotificationOverlay = ({
   onNavigate,
 }: ServiceNotificationOverlayProps = {}) => {
   const navigate = useNavigate();
+  const directory = useMemberDirectory();
   const [isVisible, setIsVisible] = useState(forceShow);
 
   const [isAnimating, setIsAnimating] = useState(false);
@@ -1033,6 +1037,7 @@ const ServiceNotificationOverlay = ({
   const [notificationCreated, setNotificationCreated] = useState(skipSaveNotification); // Si skip, ya está "creada"
 
   useEffect(() => {
+    if (directory.isLoading) return;
     console.log("🎯 ServiceNotificationOverlay mounted with forceShow:", forceShow);
 
     // Si forceShow es true, cargar servicios inmediatamente
@@ -1056,7 +1061,7 @@ const ServiceNotificationOverlay = ({
           setIsLoading(false);
         });
     }
-  }, [forceShow, previewService]);
+  }, [forceShow, previewService, directory.isLoading]);
 
   // Cuando los servicios se cargan y el overlay está activo, crear la notificación automáticamente (RESUMEN del próximo servicio)
   useEffect(() => {
@@ -1194,6 +1199,7 @@ const ServiceNotificationOverlay = ({
           location,
           special_activity,
           assigned_group_id,
+          all_groups,
           worship_groups (
             id,
             name,
@@ -1232,62 +1238,21 @@ const ServiceNotificationOverlay = ({
             let members: any[] = [];
             let directorProfile: any = previewService?.director_profile ?? null;
 
-            // Buscar director por nombre en la tabla members
-            if (!previewService && service.leader) {
-              const { data: exactMatch } = await supabase
-                .from("members")
-                .select("id, nombres, apellidos, photo_url")
-                .eq("is_active", true);
-
-              if (exactMatch && exactMatch.length > 0) {
-                const leaderName = service.leader.trim().toLowerCase();
-                const matchedMember = exactMatch.find((m) => {
-                  const fullName = `${m.nombres || ""} ${m.apellidos || ""}`.trim().toLowerCase();
-                  return fullName === leaderName || fullName.includes(leaderName) || leaderName.includes(fullName);
-                });
-
-                if (matchedMember) {
-                  directorProfile = {
-                    id: matchedMember.id,
-                    full_name: getFormattedName(
-                      `${matchedMember.nombres || ""} ${matchedMember.apellidos || ""}`.trim(),
-                    ),
-                    photo_url: matchedMember.photo_url,
-                  };
-                } else {
-                  const parts = service.leader.trim().split(/\s+/);
-                  const firstWord = parts[0].toLowerCase();
-
-                  const partialMatch = exactMatch.find((m) => {
-                    const nombres = (m.nombres || "").toLowerCase();
-                    const apellidos = (m.apellidos || "").toLowerCase();
-                    return nombres.includes(firstWord) || apellidos.includes(firstWord);
-                  });
-
-                  if (partialMatch) {
-                    directorProfile = {
-                      id: partialMatch.id,
-                      full_name: getFormattedName(
-                        `${partialMatch.nombres || ""} ${partialMatch.apellidos || ""}`.trim(),
-                      ),
-                      photo_url: partialMatch.photo_url,
-                    };
-                  }
-                }
-              }
+            // Resolve the selected director from the shared, account-independent directory.
+            const selectedDirector = directory.members.find(m =>
+              fullName(m).localeCompare(service.leader?.trim() || '', 'es', { sensitivity: 'base' }) === 0);
+            if (!directorProfile && selectedDirector) {
+              directorProfile = { id: selectedDirector.id, full_name: fullName(selectedDirector), photo_url: selectedDirector.photo_url };
             }
 
             // Detectar si es el servicio del Día de la Mujer
-            const isWomensDay = isWomensDayService(service);
+            const isWomensDay = !service.all_groups && isWomensDayService(service);
 
-            // Detectar si es un servicio especial donde participan TODOS los grupos
-            const isSpecialAllGroups = !isWomensDay && (
-              service.service_type === 'especial' || 
-              (service.leader && service.leader.toUpperCase() === 'TODOS')
-            );
+            // Special styling does not imply participation of every group.
+            const isSpecialAllGroups = service.all_groups === true;
 
             // Obtener miembros del grupo usando la nueva función
-            let groupName = "Grupo de Aleida";
+            let groupName = service.service_type === "especial" ? "Grupo por asignar" : "Grupo de Aleida";
             if (service.worship_groups) {
               if (Array.isArray(service.worship_groups) && service.worship_groups.length > 0) {
                 groupName = (service.worship_groups[0]?.name as string) || groupName;
@@ -1303,33 +1268,25 @@ const ServiceNotificationOverlay = ({
             const previousService = serviceIndex > 0 ? servicesDirectorInfo[serviceIndex - 1] : undefined;
             const nextService = serviceIndex < servicesDirectorInfo.length - 1 ? servicesDirectorInfo[serviceIndex + 1] : undefined;
 
-            if (isWomensDay) {
-              // Servicio Día de la Mujer: solo los varones específicos
-              const womensDayMembers = getWomensDayMembers();
-              members = womensDayMembers;
-              console.log(`👑 Servicio Día de la Mujer detectado: ${service.special_activity} - ${womensDayMembers.length} varones`);
-            } else if (isSpecialAllGroups) {
-              // Para servicios especiales: obtener TODOS los miembros de todos los grupos
-              const allMembers = getAllGroupMembersRaw(inactiveMemberIds);
-              members = allMembers;
-              console.log(`🌟 Servicio especial detectado: ${service.special_activity || service.title} - ${allMembers.length} miembros de todos los grupos`);
+            if (isSpecialAllGroups) {
+              members = [];
+            } else if (isWomensDay) {
+              members = getWomensDayMembers();
+            } else if (service.service_type === 'especial') {
+              const groupId = service.assigned_group_id || (Array.isArray(service.worship_groups) ? service.worship_groups[0]?.id : service.worship_groups?.id);
+              if (groupId) {
+                const { data: seats, error: seatsError } = await supabase.from('group_members')
+                  .select('user_id, mic_order').eq('group_id', groupId).eq('is_active', true).order('mic_order');
+                if (seatsError) throw seatsError;
+                members = (seats || []).flatMap(seat => {
+                  const m = directory.byId.get(seat.user_id);
+                  return m && m.is_active && !m.on_leave && m.id !== directorProfile?.id
+                    ? [{ id: m.id, name: fullName(m), photo_url: m.photo_url, voice: voiceOf(m) || 'Voz', mic: seat.mic_order ? `Mic ${seat.mic_order}` : '' }]
+                    : [];
+                });
+              }
             } else {
-              // USAR LA NUEVA FUNCIÓN PARA OBTENER MIEMBROS CON CONTEXTO (filtrando inactivos)
               members = getGroupMembers(groupName, serviceTime, directorName, previousService, nextService, inactiveMemberIds);
-            }
-
-            console.log(
-              `Miembros finales para ${groupName} (director: ${directorName}, prev: ${previousService?.director}, next: ${nextService?.director}):`,
-              members.map((m) => m.name),
-            );
-
-            // Si no hay director encontrado, usar el primer miembro como líder
-            if (!previewService && !directorProfile && members.length > 0) {
-              directorProfile = {
-                id: members[0].id,
-                full_name: getFormattedName(members[0].name),
-                photo_url: members[0].photo_url,
-              };
             }
 
             let selectedSongs: any[] = [];
@@ -1422,10 +1379,10 @@ const ServiceNotificationOverlay = ({
 
             return {
               ...service,
-              leader: isWomensDay ? "Los Varones" : isSpecialAllGroups ? "TODOS" : (directorProfile?.full_name || service.leader),
+              leader: isWomensDay ? "Los Varones" : (directorProfile?.full_name || service.leader),
               group_members: membersList,
               selected_songs: selectedSongs,
-              director_profile: (isSpecialAllGroups || isWomensDay) ? null : directorProfile,
+              director_profile: isWomensDay ? null : directorProfile,
               worship_groups: isWomensDay
                 ? {
                     id: "womens-day",
@@ -1435,7 +1392,7 @@ const ServiceNotificationOverlay = ({
                 : isSpecialAllGroups
                   ? {
                       id: "all",
-                      name: "Todos los Grupos",
+                      name: "Todos",
                       color_theme: "#E11D48",
                     }
                   : Array.isArray(service.worship_groups) && service.worship_groups.length > 0
@@ -1633,8 +1590,8 @@ const ServiceNotificationOverlay = ({
     const directorMember = service.group_members.find((m) => m.is_leader);
     const responsibleVoices = getResponsibleVoices(service.group_members);
     const isQuarantine = service.service_type === 'cuarentena';
-    const isWomensDay_ = isWomensDayService(service);
-    const isSpecialEvent = !isWomensDay_ && (service.service_type === 'especial' || service.leader === 'TODOS');
+    const isWomensDay_ = !service.all_groups && isWomensDayService(service);
+    const isSpecialEvent = !isWomensDay_ && (service.service_type === 'especial' || service.all_groups === true);
 
     const worshipSongs = service.selected_songs?.filter((s) => (s.song_purpose || 'worship') === 'worship') || [];
     const offeringsSongs = service.selected_songs?.filter((s) => s.song_purpose === 'offering') || [];
@@ -1740,7 +1697,7 @@ const ServiceNotificationOverlay = ({
                       : 'linear-gradient(135deg, hsl(220 75% 22%), hsl(214 100% 56%))'
                 }}
               >
-                {isSpecialEvent ? "Todos los Grupos" : (service.worship_groups?.name || "Grupo de Alabanza")}
+                {service.all_groups ? "Todos" : (service.worship_groups?.name || "Grupo de Alabanza")}
               </span>
               {!isSpecialEvent && (
                 <>
@@ -1839,97 +1796,14 @@ const ServiceNotificationOverlay = ({
               </Button>
             </div>
           </div>
-        ) : isSpecialEvent ? (
-          <div className="space-y-4">
-            {/* Special event info banner */}
-            <div 
-              className="rounded-lg p-4 text-center"
-              style={{
-                background: "linear-gradient(135deg, rgba(225,29,72,0.2) 0%, rgba(190,18,60,0.1) 100%)",
-                border: "1px solid rgba(225,29,72,0.3)",
-              }}
-            >
-              <div className="flex items-center justify-center gap-2 mb-2">
-                <Users className="h-5 w-5 text-rose-300" />
-                <span className="text-rose-200 font-semibold text-sm">Participan todos los integrantes</span>
-              </div>
-              <p className="text-white/70 text-xs">
-                Todos los grupos de alabanza participan en este servicio especial
-              </p>
-            </div>
-
-            {/* Members grouped by group */}
-            {["Grupo de Aleida", "Grupo de Keyla", "Grupo de Massy"].map(groupKey => {
-              const groupMembers = responsibleVoices.filter(m => 
-                m.instrument?.includes(groupKey)
-              );
-              if (groupMembers.length === 0) return null;
-              
-              const groupColorMap: Record<string, string> = {
-                "Grupo de Aleida": "#3B82F6",
-                "Grupo de Keyla": "#8B5CF6", 
-                "Grupo de Massy": "#EC4899",
-              };
-              
-              return (
-                <div key={groupKey} className="rounded-lg p-4" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}>
-                  <div className="flex items-center gap-2 mb-3">
-                    <span 
-                      className="px-2 py-0.5 rounded-full text-xs font-semibold text-white"
-                      style={{ backgroundColor: groupColorMap[groupKey] || "#3B82F6" }}
-                    >
-                      {groupKey}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {groupMembers.map((member) => {
-                      const { firstName, lastName } = splitName(member.profiles?.full_name || "");
-                      return (
-                        <div key={member.id} className="flex items-center gap-2">
-                          <div className="w-10 h-10 rounded-full border-2 border-rose-400/50 overflow-hidden bg-gradient-to-r from-rose-500 to-rose-600 flex-shrink-0">
-                            <img
-                              src={member.profiles?.photo_url}
-                              alt={member.profiles?.full_name}
-                              className="w-full h-full object-cover"
-                              onError={(e) => {
-                                const target = e.target as HTMLImageElement;
-                                target.style.display = "none";
-                                const fallback = target.nextElementSibling as HTMLElement;
-                                if (fallback) fallback.style.display = "flex";
-                              }}
-                            />
-                            <div className="w-full h-full hidden items-center justify-center text-white text-xs font-bold">
-                              {getInitials(member.profiles?.full_name || "NN")}
-                            </div>
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="text-xs font-medium text-white truncate">{firstName}</div>
-                            {lastName && <div className="text-[10px] text-gray-400 truncate">{lastName}</div>}
-                            <div className="text-[10px] text-rose-300">{member.instrument?.split(' • ')[0]}</div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-
-            {/* Action Buttons for special event */}
-            <div className="service-action-buttons flex flex-wrap gap-2 mt-6 pt-4 border-t border-rose-400/20">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => downloadServiceImage(service.id, service.title)}
-                className="flex items-center gap-2 border-rose-400 text-rose-300 hover:bg-rose-400/20"
-              >
-                <Download className="w-4 h-4" />
-                Descargar
-              </Button>
-            </div>
-          </div>
         ) : (
           <>
+        {service.all_groups && (
+          <div className="rounded-lg p-4 mb-4 text-center bg-white/5 border border-white/10">
+            <div className="flex items-center justify-center gap-2 text-white font-semibold"><Users className="h-5 w-5" />Participan todos los integrantes</div>
+            <p className="text-white/70 text-xs mt-2">Todos los grupos de alabanza participan en este servicio</p>
+          </div>
+        )}
         <div className="grid md:grid-cols-2 gap-6">
           {/* Left Column - Director and Songs */}
           <div className="space-y-4">
@@ -1960,7 +1834,7 @@ const ServiceNotificationOverlay = ({
                   </div>
                 </div>
                 <div>
-                  <div className={`font-semibold ${isQuarantine ? 'text-white' : 'text-white'}`}>
+                  <div className={`font-semibold break-words ${isQuarantine ? 'text-white' : 'text-white'}`}>
                     {service.leader}
                   </div>
                   <div className={`text-sm ${isQuarantine ? 'text-amber-400' : 'text-[hsl(214_100%_72%)]'}`}>
@@ -2145,7 +2019,7 @@ const ServiceNotificationOverlay = ({
                             {getInitials(member.profiles?.full_name || "NN")}
                           </div>
                         </div>
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 break-words">
                           <div className={`text-sm font-medium ${isQuarantine ? 'text-white' : 'text-white'}`}>
                             {firstName}
                           </div>
@@ -2195,8 +2069,8 @@ const ServiceNotificationOverlay = ({
 
   // Detectar si algún servicio es de cuarentena, especial o Día de la Mujer
   const hasQuarantineService = services.some(s => s.service_type === 'cuarentena');
-  const hasWomensDayService = services.some(s => isWomensDayService(s));
-  const hasSpecialEvent = !hasWomensDayService && services.some(s => s.service_type === 'especial' || s.leader === 'TODOS');
+  const hasWomensDayService = services.some(s => !s.all_groups && isWomensDayService(s));
+  const hasSpecialEvent = !hasWomensDayService && services.some(s => s.service_type === 'especial' || s.all_groups === true);
 
   return (
     <div role="dialog" aria-modal="true" aria-label={previewService ? "Vista previa del servicio" : "Programa de servicios"} className="fixed inset-0 z-50 bg-black/50 p-4 overflow-y-auto">

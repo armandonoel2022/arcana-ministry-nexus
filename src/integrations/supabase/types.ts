@@ -2809,6 +2809,7 @@ export type Database = {
       }
       services: {
         Row: {
+          all_groups: boolean
           assigned_group_id: string | null
           choir_breaks: string | null
           created_at: string | null
@@ -2829,6 +2830,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          all_groups?: boolean
           assigned_group_id?: string | null
           choir_breaks?: string | null
           created_at?: string | null
@@ -2848,6 +2850,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          all_groups?: boolean
           assigned_group_id?: string | null
           choir_breaks?: string | null
           created_at?: string | null
