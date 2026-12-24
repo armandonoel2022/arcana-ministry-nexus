@@ -54,6 +54,7 @@ import { createBroadcastNotification } from "@/services/notificationService";
 interface WeekendService {
   id: string;
   service_date: string;
+  service_time?: string;
   title: string;
   leader: string;
   service_type: string;
@@ -96,7 +97,16 @@ interface ServiceProgramNotification {
   special_event?: string;
 }
 
+const displayServiceTime = (service: Pick<WeekendService, 'service_time' | 'title' | 'service_type'>) => {
+  if (!service.service_time) return getServiceTime(service.title, service.service_type);
+  const [hours, minutes] = service.service_time.split(':').map(Number);
+  return format(new Date(2026, 0, 1, hours, minutes), 'h:mm a');
+};
+
+export type ServiceOverlayDraft = Omit<WeekendService, 'group_members' | 'worship_groups'> & { worship_groups?: {id: string; name: string; color_theme?: string} };
+
 interface ServiceNotificationOverlayProps {
+  previewService?: ServiceOverlayDraft;
   forceShow?: boolean;
   skipSaveNotification?: boolean; // Si es true, no guarda en BD (ya existe)
   onClose?: () => void;
@@ -1004,6 +1014,7 @@ const splitSongTitle = (title: string) => {
 };
 
 const ServiceNotificationOverlay = ({
+  previewService,
   forceShow = false,
   skipSaveNotification = false,
   onClose,
@@ -1045,16 +1056,16 @@ const ServiceNotificationOverlay = ({
           setIsLoading(false);
         });
     }
-  }, [forceShow]);
+  }, [forceShow, previewService]);
 
   // Cuando los servicios se cargan y el overlay está activo, crear la notificación automáticamente (RESUMEN del próximo servicio)
   useEffect(() => {
-    if (services.length > 0 && !notificationCreated) {
+    if (!previewService && services.length > 0 && !notificationCreated) {
       console.log("📱 Servicios cargados, creando notificación del próximo servicio...");
       createNextServiceNotification(services);
       setNotificationCreated(true);
     }
-  }, [services, notificationCreated]);
+  }, [services, notificationCreated, previewService]);
 
   const showServiceProgramOverlay = async (metadata: ServiceProgramNotification) => {
     if (metadata.services && Array.isArray(metadata.services)) {
@@ -1171,7 +1182,7 @@ const ServiceNotificationOverlay = ({
       const inactiveMemberIds = await loadInactiveMemberIds();
       console.log("📋 Miembros inactivos para filtrar:", [...inactiveMemberIds]);
 
-      const { data, error } = await supabase
+      const { data, error } = previewService ? { data: [previewService], error: null } : await supabase
         .from("services")
         .select(
           `
@@ -1213,16 +1224,16 @@ const ServiceNotificationOverlay = ({
         // Primero extraer info de directores para context de previous/next
         const servicesDirectorInfo = deduped.map((service) => ({
           director: service.leader || "Por asignar",
-          time: getServiceTime(service.title),
+          time: displayServiceTime(service),
         }));
 
         const servicesWithMembers = await Promise.all(
           deduped.map(async (service, serviceIndex) => {
             let members: any[] = [];
-            let directorProfile: any = null;
+            let directorProfile: any = previewService?.director_profile ?? null;
 
             // Buscar director por nombre en la tabla members
-            if (service.leader) {
+            if (!previewService && service.leader) {
               const { data: exactMatch } = await supabase
                 .from("members")
                 .select("id, nombres, apellidos, photo_url")
@@ -1285,7 +1296,7 @@ const ServiceNotificationOverlay = ({
               }
             }
 
-            const serviceTime = getServiceTime(service.title);
+            const serviceTime = displayServiceTime(service);
             const directorName = service.leader || "Por asignar";
 
             // Obtener previous y next service para evitar que el director aparezca en coros
@@ -1313,7 +1324,7 @@ const ServiceNotificationOverlay = ({
             );
 
             // Si no hay director encontrado, usar el primer miembro como líder
-            if (!directorProfile && members.length > 0) {
+            if (!previewService && !directorProfile && members.length > 0) {
               directorProfile = {
                 id: members[0].id,
                 full_name: getFormattedName(members[0].name),
@@ -1322,65 +1333,66 @@ const ServiceNotificationOverlay = ({
             }
 
             let selectedSongs: any[] = [];
-            const { data: songsData, error: songsError } = await supabase
-              .from("service_songs")
-              .select(
-                `
-                id,
-                song_order,
-                song_purpose,
-                songs (
+            if (!previewService) {
+              const { data: songsData, error: songsError } = await supabase
+                .from("service_songs")
+                .select(
+                  `
                   id,
-                  title,
-                  artist
+                  song_order,
+                  song_purpose,
+                  songs (
+                    id,
+                    title,
+                    artist
+                  )
+                `,
                 )
-              `,
-              )
-              .eq("service_id", service.id)
-              .order("song_order");
-
-            if (!songsError && songsData && songsData.length > 0) {
-              selectedSongs = songsData.map((item: any) => ({
-                id: item.songs.id,
-                title: item.songs.title,
-                artist: item.songs.artist,
-                song_order: item.song_order,
-                song_purpose: item.song_purpose || 'worship',
-              }));
-            } else {
-              // Fallback: read from song_selections which has song_purpose
-              const { data: selData, error: selError } = await supabase
-                .from("song_selections")
-                .select("song_id, song_purpose, songs(id, title, artist)")
                 .eq("service_id", service.id)
-                .order("created_at", { ascending: true });
-              if (!selError && selData && selData.length > 0) {
-                selectedSongs = selData.map((row: any, idx: number) => ({
-                  id: row.songs?.id || row.song_id,
-                  title: row.songs?.title || 'Canción',
-                  artist: row.songs?.artist || null,
-                  song_order: idx + 1,
-                  song_purpose: row.song_purpose || 'worship',
+                .order("song_order");
+
+              if (!songsError && songsData && songsData.length > 0) {
+                selectedSongs = songsData.map((item: any) => ({
+                  id: item.songs.id,
+                  title: item.songs.title,
+                  artist: item.songs.artist,
+                  song_order: item.song_order,
+                  song_purpose: item.song_purpose || 'worship',
                 }));
               } else {
-                // Last fallback: service_selected_songs view
-                const { data: selectedView, error: viewError } = await supabase
-                  .from("service_selected_songs")
-                  .select("song_id, song_title, artist, selected_at")
+                // Fallback: read from song_selections which has song_purpose
+                const { data: selData, error: selError } = await supabase
+                  .from("song_selections")
+                  .select("song_id, song_purpose, songs(id, title, artist)")
                   .eq("service_id", service.id)
-                  .order("selected_at", { ascending: true });
-                if (!viewError && selectedView && selectedView.length > 0) {
-                  selectedSongs = selectedView.map((row: any, idx: number) => ({
-                    id: row.song_id,
-                    title: row.song_title,
-                    artist: row.artist,
+                  .order("created_at", { ascending: true });
+                if (!selError && selData && selData.length > 0) {
+                  selectedSongs = selData.map((row: any, idx: number) => ({
+                    id: row.songs?.id || row.song_id,
+                    title: row.songs?.title || 'Canción',
+                    artist: row.songs?.artist || null,
                     song_order: idx + 1,
-                    song_purpose: 'worship',
+                    song_purpose: row.song_purpose || 'worship',
                   }));
+                } else {
+                  // Last fallback: service_selected_songs view
+                  const { data: selectedView, error: viewError } = await supabase
+                    .from("service_selected_songs")
+                    .select("song_id, song_title, artist, selected_at")
+                    .eq("service_id", service.id)
+                    .order("selected_at", { ascending: true });
+                  if (!viewError && selectedView && selectedView.length > 0) {
+                    selectedSongs = selectedView.map((row: any, idx: number) => ({
+                      id: row.song_id,
+                      title: row.song_title,
+                      artist: row.artist,
+                      song_order: idx + 1,
+                      song_purpose: 'worship',
+                    }));
+                  }
                 }
               }
             }
-
             const groupConfig = GROUP_CONFIG[groupName as keyof typeof GROUP_CONFIG] || GROUP_CONFIG["Grupo de Aleida"];
 
             // Para servicios especiales o Día de la Mujer, incluir info del grupo en el instrument
@@ -1468,6 +1480,7 @@ const ServiceNotificationOverlay = ({
   };
 
   const handleConfirmAttendance = async (serviceId: string) => {
+    if (previewService) return;
     try {
       setConfirmedServices((prev) => new Set(prev).add(serviceId));
 
@@ -1499,6 +1512,7 @@ const ServiceNotificationOverlay = ({
   };
 
   const saveToNotifications = async () => {
+    if (previewService) return;
     try {
       if (services.length === 0) {
         toast.error("No hay servicios para guardar");
@@ -1615,7 +1629,7 @@ const ServiceNotificationOverlay = ({
 
   // Nuevo diseño de ServiceCard mejorado
   const ServiceCard = ({ service }: { service: WeekendService }) => {
-    const serviceTime = getServiceTime(service.title, service.service_type);
+    const serviceTime = displayServiceTime(service);
     const directorMember = service.group_members.find((m) => m.is_leader);
     const responsibleVoices = getResponsibleVoices(service.group_members);
     const isQuarantine = service.service_type === 'cuarentena';
@@ -1714,6 +1728,7 @@ const ServiceNotificationOverlay = ({
             <h3 className={`text-xl font-bold ${isSpecialEvent ? 'text-white' : isQuarantine ? 'text-white' : 'text-white'}`}>
               {isSpecialEvent ? (service.special_activity || service.title) : service.title}
             </h3>
+            {!isSpecialEvent && !isQuarantine && <p className="text-sm text-blue-100">{serviceTime}</p>}
             <div className="flex items-center gap-2 mt-1 flex-wrap">
               <span
                 className="text-sm font-medium px-2 py-1 rounded-full text-white"
@@ -2184,7 +2199,7 @@ const ServiceNotificationOverlay = ({
   const hasSpecialEvent = !hasWomensDayService && services.some(s => s.service_type === 'especial' || s.leader === 'TODOS');
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 p-4 overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-label={previewService ? "Vista previa del servicio" : "Programa de servicios"} className="fixed inset-0 z-50 bg-black/50 p-4 overflow-y-auto">
       <div className="min-h-screen flex items-start justify-center py-8">
         <div
           className={`w-full max-w-4xl transition-all duration-300 ease-out ${
@@ -2234,6 +2249,7 @@ const ServiceNotificationOverlay = ({
             </div>
           )}
 
+          {previewService && <p role="status" className="bg-muted p-3 text-center text-sm">Vista previa del servicio · No se ha guardado</p>}
           {/* Fixed Header */}
           <div 
             className={`p-4 border-b border-border sticky top-4 z-10 shadow-md ${
@@ -2249,7 +2265,7 @@ const ServiceNotificationOverlay = ({
                     : "white"
             }}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div 
                   className="w-10 h-10 rounded-full flex items-center justify-center"
@@ -2276,7 +2292,7 @@ const ServiceNotificationOverlay = ({
               </div>
 
               {/* Tabs */}
-              <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center gap-3">
                 <div className={`flex rounded-lg p-1 ${hasQuarantineService ? 'bg-white/10' : 'bg-gray-100'}`}>
                   <button
                     onClick={() => setActiveTab("services")}
@@ -2309,7 +2325,7 @@ const ServiceNotificationOverlay = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <Button 
+                  {!previewService && <Button
                     variant="outline" 
                     size="sm" 
                     onClick={saveToNotifications} 
@@ -2319,11 +2335,12 @@ const ServiceNotificationOverlay = ({
                   >
                     <Save className="w-4 h-4" />
                     Guardar en Notificaciones
-                  </Button>
+                  </Button>}
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={closeOverlay}
+                    aria-label="Cerrar vista del servicio"
                     className={hasQuarantineService ? 'text-white hover:text-red-300' : 'text-destructive hover:text-destructive'}
                   >
                     <X className="w-4 h-4" />
@@ -2457,7 +2474,7 @@ const ServiceNotificationOverlay = ({
               {services.map((service, idx) => {
                 const serviceDate = parseServiceDate(service.service_date);
                 const dayName = format(serviceDate, "EEEE", { locale: es });
-                const serviceTime = getServiceTime(service.title, service.service_type);
+                const serviceTime = displayServiceTime(service);
                 const isWD = isWomensDayService(service);
                 const label = isWD 
                   ? "Descargar Hija del Rey" 

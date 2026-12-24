@@ -16,6 +16,8 @@ import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useMemberDirectory } from '@/hooks/useMemberDirectory';
+import { fullName, leaveBadge } from '@/lib/memberDirectory';
 import ServiceNotificationOverlay from "@/components/notifications/ServiceNotificationOverlay";
 
 const formSchema = z.object({
@@ -42,6 +44,8 @@ interface AgendaFormProps {
 }
 
 export const AgendaForm: React.FC<AgendaFormProps> = ({ onSuccess }) => {
+  const directory = useMemberDirectory();
+  const directors = directory.members.filter(m => m.is_active && [m.cargo, ...(m.cargos ?? [])].some(role => ['director_alabanza', 'directora_alabanza', 'pastor', 'pastora'].includes(role ?? ''))).sort((a,b) => fullName(a).localeCompare(fullName(b), 'es'));
   const [isLoading, setIsLoading] = useState(false);
   const [groups, setGroups] = useState<Array<{id: string, name: string}>>([]);
   const [showPreview, setShowPreview] = useState(false);
@@ -49,6 +53,8 @@ export const AgendaForm: React.FC<AgendaFormProps> = ({ onSuccess }) => {
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      leader: "", title: "", month_order: 1, assigned_group_id: "",
+      special_activity: "", choir_breaks: "", description: "", notes: "",
       service_type: "regular",
       location: "Templo Principal",
       service_time: "08:00",
@@ -141,6 +147,15 @@ export const AgendaForm: React.FC<AgendaFormProps> = ({ onSuccess }) => {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Dirige</FormLabel>
+                  <Select value={directors.some(m => fullName(m) === field.value) ? field.value : ""} onValueChange={field.onChange}>
+                    <SelectTrigger aria-label="Directores activos" disabled={directory.isLoading}>
+                      <SelectValue placeholder={directory.isLoading ? "Cargando directores..." : "Seleccionar director activo"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {directors.map(m => <SelectItem key={m.id} value={fullName(m)} className="break-words">{fullName(m)}{leaveBadge(m) ? ` · ${leaveBadge(m)}` : ''}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  {directory.isError && <p role="alert" className="text-sm text-destructive">No se pudo cargar el listado. Puedes escribir el nombre.</p>}
                   <FormControl>
                     <Input placeholder="Nombre del líder" {...field} />
                   </FormControl>
@@ -400,7 +415,9 @@ export const AgendaForm: React.FC<AgendaFormProps> = ({ onSuccess }) => {
             <Button 
               type="button" 
               variant="outline"
-              onClick={() => setShowPreview(true)}
+              onClick={async () => {
+                if (await form.trigger(["leader", "service_date", "title"])) setShowPreview(true);
+              }}
               className="flex items-center gap-2"
             >
               <Eye className="h-4 w-4" />
@@ -412,6 +429,19 @@ export const AgendaForm: React.FC<AgendaFormProps> = ({ onSuccess }) => {
 
       {showPreview && (
         <ServiceNotificationOverlay
+          previewService={{
+            id: 'agenda-draft',
+            service_date: format(form.getValues('service_date'), 'yyyy-MM-dd'),
+            service_time: form.getValues('service_time'),
+            title: form.getValues('title'),
+            leader: form.getValues('leader'),
+            service_type: form.getValues('service_type'),
+            location: form.getValues('location'),
+            special_activity: form.getValues('special_activity') || null,
+            assigned_group_id: form.getValues('assigned_group_id'),
+            worship_groups: groups.find(g => g.id === form.getValues('assigned_group_id')),
+            director_profile: (() => { const m = directors.find(m => fullName(m) === form.getValues('leader')); return m ? {id: m.id, full_name: fullName(m), photo_url: m.photo_url || undefined} : undefined; })(),
+          }}
           forceShow={true}
           skipSaveNotification={true}
           onClose={() => setShowPreview(false)}

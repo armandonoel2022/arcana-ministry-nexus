@@ -30,3 +30,5 @@
 
 - [x] Show 2026 song statistics and contextual semaphore previews in general and hymn catalogs; 42 tests passed and desktop/mobile checked with simulated data.
 - [ ] Verify song statistics and previews with a real signed-in account — waiting for user-managed sign-in; simulated browser checks passed.
+
+- [x] Agenda creation offers active directors from ministry roles and previews only the unsaved service, without creating notifications.
