@@ -25,7 +25,7 @@ const formSchema = z.object({
   service_date: z.date({
     required_error: "La fecha es requerida",
   }),
-  service_time: z.string().default("08:00"),
+  service_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Selecciona una hora válida").default("08:00"),
   month_order: z.number().min(1, "El orden del mes debe ser mayor a 0"),
   assigned_group_id: z.string().optional(),
   title: z.string().min(1, "El título es requerido"),
@@ -49,6 +49,8 @@ export const AgendaForm: React.FC<AgendaFormProps> = ({ onSuccess }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [groups, setGroups] = useState<Array<{id: string, name: string}>>([]);
   const [showPreview, setShowPreview] = useState(false);
+  const [customTime, setCustomTime] = useState(false);
+  const timeInputRef = React.useRef<HTMLInputElement>(null);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -67,6 +69,7 @@ export const AgendaForm: React.FC<AgendaFormProps> = ({ onSuccess }) => {
   useEffect(() => {
     if (serviceType === "cuarentena") {
       form.setValue("service_time", "19:00");
+      setCustomTime(false);
     }
   }, [serviceType, form]);
 
@@ -121,6 +124,7 @@ export const AgendaForm: React.FC<AgendaFormProps> = ({ onSuccess }) => {
 
       toast.success('Servicio agregado exitosamente');
       form.reset();
+      setCustomTime(false);
       onSuccess();
     } catch (error) {
       console.error('Error creating service:', error);
@@ -132,8 +136,10 @@ export const AgendaForm: React.FC<AgendaFormProps> = ({ onSuccess }) => {
 
   const timeOptions = [
     { value: "08:00", label: "8:00 AM" },
+    { value: "09:00", label: "9:00 AM" },
     { value: "10:45", label: "10:45 AM" },
     { value: "19:00", label: "7:00 PM" },
+    { value: "21:00", label: "9:00 PM" },
   ];
 
   return (
@@ -214,20 +220,45 @@ export const AgendaForm: React.FC<AgendaFormProps> = ({ onSuccess }) => {
                     <Clock className="h-4 w-4" />
                     Hora del servicio
                   </FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
+                  <Select onValueChange={(value) => {
+                    setCustomTime(value === "custom");
+                    if (value !== "custom") field.onChange(value);
+                  }} value={customTime ? "custom" : field.value}>
+                      <SelectTrigger aria-label="Horario predeterminado">
                         <SelectValue placeholder="Seleccionar hora" />
                       </SelectTrigger>
-                    </FormControl>
                     <SelectContent>
                       {timeOptions.map((option) => (
                         <SelectItem key={option.value} value={option.value}>
                           {option.label}
                         </SelectItem>
                       ))}
+                      <SelectItem value="custom">Otro horario</SelectItem>
                     </SelectContent>
                   </Select>
+                  {customTime && (
+                    <div className="flex items-center gap-2">
+                      <FormControl>
+                        <Input
+                          {...field}
+                          ref={(node) => { field.ref(node); timeInputRef.current = node; }}
+                          type="time"
+                          step="60"
+                          aria-label="Hora exacta del servicio"
+                          className="flex-1 min-w-0"
+                        />
+                      </FormControl>
+                      <Button type="button" variant="outline" size="icon" aria-label="Abrir reloj" onClick={() => {
+                        const input = timeInputRef.current;
+                        if (!input) return;
+                        input.focus();
+                        try { input.showPicker?.(); } catch { /* Manual entry remains available. */ }
+                      }}>
+                        <Clock className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                  <p className="text-xs text-muted-foreground">Elige un horario predeterminado u otro con hora y minutos exactos.</p>
                   <FormMessage />
                 </FormItem>
               )}
@@ -416,7 +447,7 @@ export const AgendaForm: React.FC<AgendaFormProps> = ({ onSuccess }) => {
               type="button" 
               variant="outline"
               onClick={async () => {
-                if (await form.trigger(["leader", "service_date", "title"])) setShowPreview(true);
+                if (await form.trigger(["leader", "service_date", "title", "service_time"])) setShowPreview(true);
               }}
               className="flex items-center gap-2"
             >

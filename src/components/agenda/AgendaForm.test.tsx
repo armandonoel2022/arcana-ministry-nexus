@@ -11,6 +11,27 @@ vi.mock('@/hooks/useMemberDirectory', () => ({useMemberDirectory: () => ({member
 vi.mock('@/integrations/supabase/client', () => ({supabase:{from:()=>({select:()=>({eq:async()=>({data:[],error:null})}),insert:fixtures.insert})}}));
 vi.mock('@/components/notifications/ServiceNotificationOverlay', () => ({default:(props:any)=>{fixtures.preview(props); return <div>Vista del borrador</div>;}}));
 describe('Agenda service draft', () => {
+ it.each(['9:00 AM', '9:00 PM'])('allows selecting the special-service preset %s', async (label) => {
+  render(<AgendaForm onSuccess={()=>{}}/>);
+  fireEvent.keyDown(screen.getByRole('combobox', {name:'Horario predeterminado'}), {key:'ArrowDown'});
+  fireEvent.click(await screen.findByRole('option', {name:label}));
+  expect(screen.getByRole('combobox', {name:'Horario predeterminado'})).toHaveTextContent(label);
+ });
+ it('allows minute-exact custom time and switching back to a preset', async () => {
+  render(<AgendaForm onSuccess={()=>{}}/>);
+  const selector = screen.getByRole('combobox', {name:'Horario predeterminado'});
+  fireEvent.keyDown(selector, {key:'ArrowDown'});
+  fireEvent.click(await screen.findByRole('option', {name:'Otro horario'}));
+  const input = screen.getByLabelText('Hora exacta del servicio');
+  fireEvent.change(input, {target:{value:'21:35'}});
+  expect(input).toHaveValue('21:35');
+  fireEvent.click(screen.getByRole('button', {name:'Abrir reloj'}));
+  expect(input).toHaveFocus();
+  fireEvent.keyDown(selector, {key:'ArrowDown'});
+  fireEvent.click(await screen.findByRole('option', {name:'9:00 AM'}));
+  expect(selector).toHaveTextContent('9:00 AM');
+  expect(screen.queryByLabelText('Hora exacta del servicio')).toBeNull();
+ });
  it('offers Keyla from an additional ministry role, but not inactive directors',async()=>{
   render(<AgendaForm onSuccess={()=>{}}/>);
   fireEvent.keyDown(screen.getByRole('combobox',{name:'Directores activos'}), {key:'ArrowDown'});
