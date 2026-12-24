@@ -7,7 +7,8 @@ import {
 import { Eye, Plus, Pencil, Music, Trash2, MoreVertical } from 'lucide-react';
 import SongLyrics from './SongLyrics';
 import SongSelectionDialog from './SongSelectionDialog';
-import SongSelectionIndicator from './SongSelectionIndicator';
+import SongHistoryPreview from './SongHistoryPreview';
+import { SongPreview, SongUsage } from '@/lib/songHistory';
 import EditSongDialog from './EditSongDialog';
 import { resolveAssetUrl } from '@/utils/assetUrl';
 import { formatTempo } from '@/lib/songs';
@@ -35,9 +36,10 @@ interface SongListItemProps {
   /** True only for administrators outside the member view. */
   canManage?: boolean;
   onDelete?: () => void;
+  history?: { preview?: SongPreview; usage?: SongUsage; loading?: boolean; error?: boolean };
 }
 
-const SongListItem: React.FC<SongListItemProps> = ({ song, canManage = false, onDelete }) => {
+const SongListItem: React.FC<SongListItemProps> = ({ song, canManage = false, onDelete, history }) => {
   const queryClient = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
   const tempo = formatTempo(song.bpm, song.tempo);
@@ -80,7 +82,7 @@ const SongListItem: React.FC<SongListItemProps> = ({ song, canManage = false, on
                   </button>
                 </SongLyrics>
               </h3>
-              <SongSelectionIndicator songId={song.id} compact={true} />
+
             </div>
             {song.artist && (
               <p className="text-xs sm:text-sm text-muted-foreground break-words">{song.artist}</p>
@@ -93,6 +95,7 @@ const SongListItem: React.FC<SongListItemProps> = ({ song, canManage = false, on
               )}
               {tempo && <span className="text-xs text-muted-foreground">{tempo}</span>}
             </div>
+            {history && <SongHistoryPreview {...history} />}
             {song.genre && song.genre.trim() && (
               <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
                 {song.genre}

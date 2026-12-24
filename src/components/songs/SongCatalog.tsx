@@ -14,6 +14,12 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { toast } from '@/hooks/use-toast';
 import { canManageSongs } from '@/lib/songs';
+import { useSongHistory } from '@/hooks/useSongHistory';
+import { sameDirectorName } from '@/lib/directorName';
+import { songUsage, songPreview } from '@/lib/songHistory';
+import SongHistoryPreview from './SongHistoryPreview';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 interface Song {
   id: string;
@@ -43,18 +49,6 @@ const SongCatalog: React.FC<SongCatalogProps> = ({ category = 'general', initial
   const queryClient = useQueryClient();
   const { isAdmin: hasAdminRole } = usePermissions();
   const isAdmin = hasAdminRole || userProfile?.role === 'administrator';
-  const [memberView, setMemberView] = useState(false);
-  const canManage = canManageSongs(isAdmin, memberView);
-  const getDefaultViewMode = () => {
-    if (category === 'himnario') return 'numbers' as const;
-    return 'list' as const;
-  };
-  const [viewMode, setViewMode] = useState<'list' | 'numbers'>(getDefaultViewMode());
-  const [searchTerm, setSearchTerm] = useState(initialSearch);
-  const [genreFilter, setGenreFilter] = useState<'all' | 'adoracion' | 'alabanza'>('all');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [sortBy, setSortBy] = useState('title');
-
   const applyCategoryScope = (query: any) => {
     if (category === 'general') {
       // Excluir villancicos, ADN e himnario del repertorio general
@@ -72,6 +66,44 @@ const SongCatalog: React.FC<SongCatalogProps> = ({ category = 'general', initial
   };
 
   
+  const history = useSongHistory(userProfile?.id);
+  const [serviceId, setServiceId] = useState('auto');
+  const [statsOpen, setStatsOpen] = useState(false);
+  const now = new Date().toISOString();
+  const historyData = history.data;
+  const target = serviceId === 'auto'
+    ? historyData?.services.find(s => s.service_date > now && sameDirectorName(s.leader, userProfile?.full_name || ''))
+    : historyData?.services.find(s => s.id === serviceId);
+  const usage = songUsage(historyData?.services || [], [...(historyData?.programmed || []), ...(historyData?.selections || [])], now);
+  const getHistory = (songId: string) => ({
+    usage: usage.get(songId), loading: history.isLoading, error: history.isError,
+    preview: target && historyData ? songPreview(songId, userProfile?.id || '', userProfile?.full_name || '', target, historyData.services, historyData.selections) : undefined,
+  });
+  const { data: statTitles, isLoading: statsLoading, isError: statsError } = useQuery({
+    queryKey: ['song-statistics-titles', category], enabled: statsOpen,
+    queryFn: async () => {
+      const rows: { id: string; title: string }[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await applyCategoryScope(supabase.from('songs').select('id,title').eq('is_active', true)).order('id').range(offset, offset + 499);
+        if (error) throw error;
+        rows.push(...data);
+        if (data.length < 500) return rows;
+      }
+    },
+  });
+  const ranking = (statTitles || []).map(song => ({ ...song, usage: usage.get(song.id) })).filter(s => s.usage?.count).sort((a,b) => b.usage.count - a.usage.count || a.title.localeCompare(b.title));
+  const [memberView, setMemberView] = useState(false);
+  const canManage = canManageSongs(isAdmin, memberView);
+  const getDefaultViewMode = () => {
+    if (category === 'himnario') return 'numbers' as const;
+    return 'list' as const;
+  };
+  const [viewMode, setViewMode] = useState<'list' | 'numbers'>(getDefaultViewMode());
+  const [searchTerm, setSearchTerm] = useState(initialSearch);
+  const [genreFilter, setGenreFilter] = useState<'all' | 'adoracion' | 'alabanza'>('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [sortBy, setSortBy] = useState('title');
+
   // Actualizar el término de búsqueda cuando cambie initialSearch
   useEffect(() => {
     if (initialSearch) {
@@ -240,6 +272,33 @@ const SongCatalog: React.FC<SongCatalogProps> = ({ category = 'general', initial
         )}
       </div>
 
+      <div className="rounded-xl border bg-muted/30 p-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="text-sm font-semibold">Semáforo de canciones · 2026</h3><p className="text-xs text-muted-foreground">Para {userProfile?.full_name || 'tu cuenta'} · cambia según el servicio, no según el total de usos.</p></div>
+          <div className="flex gap-2"><Button variant="ghost" size="sm" onClick={() => history.refetch()} disabled={history.isFetching}>Actualizar historial</Button><Button variant="outline" size="sm" onClick={() => setStatsOpen(true)}>Estadísticas 2026</Button></div>
+        </div>
+        <Select value={serviceId} onValueChange={setServiceId}>
+          <SelectTrigger aria-label="Servicio para consultar el semáforo"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="auto">Mi próximo servicio de 2026</SelectItem>
+            {(historyData?.services || []).map(s => <SelectItem key={s.id} value={s.id}>{new Date(s.service_date).toLocaleString('es-DO', { timeZone: 'America/Santo_Domingo', dateStyle: 'short', timeStyle: 'short' })} · {s.title} · {s.leader}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">🟢 Sin repetición reciente · 🟡 Participación anterior u otro servicio ese día · 🔴 Dos o más participaciones consecutivas.</p>
+        {!target && !history.isLoading && !history.isError && <p className="text-xs text-muted-foreground">Elige un servicio de 2026 para ver los colores. Sin contexto, el indicador queda gris.</p>}
+        {history.isError && <div role="alert" className="text-sm text-destructive">No se pudo consultar el historial. <button type="button" className="underline" onClick={() => history.refetch()}>Reintentar historial</button></div>}
+        <p className="text-xs text-muted-foreground">Vista previa orientativa: el botón + vuelve a verificar antes de agregar. Las estadísticas cuentan servicios pasados registrados; lo enviado solo como imagen en WhatsApp puede faltar.</p>
+      </div>
+      <Dialog open={statsOpen} onOpenChange={setStatsOpen}>
+        <DialogContent className="max-w-2xl max-h-[85dvh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Estadísticas de canciones · 2026</DialogTitle><DialogDescription>Esta categoría: un uso por canción y servicio pasado, sin duplicar las dos fuentes. No incluye servicios futuros ni años anteriores.</DialogDescription></DialogHeader>
+          {statsLoading || history.isLoading ? <p>Consultando estadísticas…</p> : statsError || history.isError ? <p role="alert">No se pudieron cargar las estadísticas.</p> : <>
+            <p className="text-sm font-medium">{ranking.length} canciones utilizadas · {ranking.reduce((n,s) => n + s.usage.count, 0)} usos registrados</p>
+            <div className="space-y-3">{ranking.map((s, index) => <div key={s.id} className="flex items-start justify-between gap-3 border-b pb-2"><span className="text-sm break-words">{index + 1}. {s.title}</span><span className="text-xs text-muted-foreground shrink-0 text-right">{s.usage.count} servicios<br />Última: {new Date(s.usage.lastDate).toLocaleDateString('es-DO', { timeZone: 'America/Santo_Domingo' })}</span></div>)}</div>
+            {!ranking.length && <p>No hay usos registrados en 2026 para esta categoría.</p>}
+          </>}
+        </DialogContent>
+      </Dialog>
       {/* Search */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -364,10 +423,11 @@ const SongCatalog: React.FC<SongCatalogProps> = ({ category = 'general', initial
                     onDelete={canManage ? () => handleDeleteSong(song) : undefined}
                   >
                     <button
-                      className="aspect-square rounded-lg bg-primary/10 hover:bg-primary/30 border border-primary/20 hover:border-primary/50 flex items-center justify-center font-bold text-sm sm:text-base text-primary transition-all duration-200 hover:scale-105 hover:shadow-md"
+                      className="aspect-square rounded-lg bg-primary/10 hover:bg-primary/30 border border-primary/20 hover:border-primary/50 flex flex-col gap-1 items-center justify-center font-bold text-sm sm:text-base text-primary transition-all duration-200 hover:scale-105 hover:shadow-md"
                       title={song.title}
                     >
                       {displayNumber}
+                      <SongHistoryPreview {...getHistory(song.id)} compact />
                     </button>
                   </SongLyrics>
                 );
@@ -379,6 +439,7 @@ const SongCatalog: React.FC<SongCatalogProps> = ({ category = 'general', initial
                 <SongListItem
                   key={song.id}
                   song={song}
+                  history={getHistory(song.id)}
                   canManage={canManage}
                   onDelete={canManage ? () => handleDeleteSong(song) : undefined}
                 />

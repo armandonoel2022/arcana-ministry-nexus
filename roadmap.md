@@ -27,3 +27,6 @@
 - [x] Semaphore recognises a director's services even when the agenda spells the name differently.
 - [ ] Finish the 2026 history: doubtful titles, songs missing from the repertoire, 11 lists without an assigned service and 22 unconfirmed replacements — waiting for the user's corrections in the short 2026 review workbook.
 - [ ] Attribute loaded history to directors without an ARCANA account (Nicolás, Denny, Eliabi, Guarionex, María) once they register — waiting for those accounts.
+
+- [x] Show 2026 song statistics and contextual semaphore previews in general and hymn catalogs; 42 tests passed and desktop/mobile checked with simulated data.
+- [ ] Verify song statistics and previews with a real signed-in account — waiting for user-managed sign-in; simulated browser checks passed.
