@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { sameDirectorName } from '@/lib/directorName';
 
 export type TrafficLightColor = 'green' | 'yellow' | 'red';
 
@@ -93,13 +94,18 @@ export const useSongRepetitionCheck = () => {
       });
 
       // 3. Obtener los servicios anteriores del director (para contar participaciones)
-      const { data: directorServices, error: servicesError } = await supabase
+      // La agenda escribe el nombre del director de varias formas (con o sin
+      // acento, con o sin segundo apellido), así que se compara por nombre normalizado.
+      const directorName = await getDirectorName(directorId);
+      const { data: previousServices, error: servicesError } = await supabase
         .from('services')
         .select('id, service_date, title, leader')
-        .eq('leader', (await getDirectorName(directorId)))
         .lt('service_date', targetServiceDate)
         .order('service_date', { ascending: false })
-        .limit(5);
+        .limit(120);
+      const directorServices = (previousServices || [])
+        .filter(s => sameDirectorName(s.leader ?? '', directorName))
+        .slice(0, 5);
 
       if (servicesError) {
         console.error('Error getting director services:', servicesError);

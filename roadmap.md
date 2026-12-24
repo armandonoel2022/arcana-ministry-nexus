@@ -23,4 +23,7 @@
 - [ ] Verify Piso submission/approval and multi-role saves with real signed-in accounts — blocked by user-managed sign-in; isolated browser and mocked tests passed.
 
 - [x] Extract song lists per service, most-sung songs and possible replacements from the ministry WhatsApp chat export into an Excel workbook saved in Files (2022–2026, review copy only).
-- [ ] Load the 2026 song history from the reviewed workbook into ARCANA for the semaphore (2026 only, per the user's answer) — waiting for the user to review the workbook and confirm the doubtful titles and replacements.
+- [x] Load the clear part of the 2026 song history from the WhatsApp chat (tagged "Historial WhatsApp 2026"): 311 songs on 78 past services; 136 attributed to directors with accounts for the semaphore; medley songs counted separately.
+- [x] Semaphore recognises a director's services even when the agenda spells the name differently.
+- [ ] Finish the 2026 history: doubtful titles, songs missing from the repertoire, 11 lists without an assigned service and 22 unconfirmed replacements — waiting for the user's corrections in the short 2026 review workbook.
+- [ ] Attribute loaded history to directors without an ARCANA account (Nicolás, Denny, Eliabi, Guarionex, María) once they register — waiting for those accounts.
