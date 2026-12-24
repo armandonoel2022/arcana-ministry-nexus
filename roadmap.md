@@ -21,3 +21,6 @@
 - [x] Generate and inspect two ARCANA walkthrough images: home/repertoire and selection/semaphore/song structure.
 
 - [ ] Verify Piso submission/approval and multi-role saves with real signed-in accounts — blocked by user-managed sign-in; isolated browser and mocked tests passed.
+
+- [x] Extract song lists per service, most-sung songs and possible replacements from the ministry WhatsApp chat export into an Excel workbook saved in Files (2022–2026, review copy only).
+- [ ] Load the 2026 song history from the reviewed workbook into ARCANA for the semaphore (2026 only, per the user's answer) — waiting for the user to review the workbook and confirm the doubtful titles and replacements.
