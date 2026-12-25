@@ -7,7 +7,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { Edit, Upload, Loader2 } from 'lucide-react';
+import { Edit, Loader2, Search } from 'lucide-react';
+import { searchSongDetails, SongLookupBusyError, type SongSuggestion } from '@/lib/musicbrainz';
 
 interface Song {
   id: string;
@@ -22,6 +23,8 @@ interface Song {
   lyrics?: string;
   category?: string;
   cover_image_url?: string;
+  album?: string | null;
+  year?: number | null;
 }
 
 interface EditSongDialogProps {
@@ -54,8 +57,47 @@ const EditSongDialog: React.FC<EditSongDialogProps> = ({ song, onSongUpdated, ch
     spotify_link: song.spotify_link || '',
     lyrics: song.lyrics || '',
     category: song.category || 'general',
-    cover_image_url: song.cover_image_url || ''
+    cover_image_url: song.cover_image_url || '',
+    album: song.album || '',
+    year: song.year ? String(song.year) : ''
   });
+  const [isSearching, setIsSearching] = useState(false);
+  const [suggestions, setSuggestions] = useState<SongSuggestion[] | null>(null);
+  const [searchMessage, setSearchMessage] = useState('');
+
+  const handleSearchDetails = async () => {
+    if (!formData.title.trim()) {
+      setSearchMessage('Escribe primero el título de la canción.');
+      return;
+    }
+    setIsSearching(true);
+    setSearchMessage('');
+    setSuggestions(null);
+    try {
+      const found = await searchSongDetails(formData.title);
+      setSuggestions(found);
+      if (found.length === 0) setSearchMessage('MusicBrainz no tiene datos de esta canción. Puedes completarla a mano.');
+    } catch (error) {
+      setSearchMessage(
+        error instanceof SongLookupBusyError
+          ? 'MusicBrainz está ocupado en este momento. Intenta de nuevo en unos segundos.'
+          : 'No se pudo consultar MusicBrainz. Revisa la conexión e intenta de nuevo.'
+      );
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const applySuggestion = (suggestion: SongSuggestion) => {
+    setFormData(prev => ({
+      ...prev,
+      artist: suggestion.artist,
+      album: suggestion.album || prev.album,
+      year: suggestion.year ? String(suggestion.year) : prev.year,
+    }));
+    setSuggestions(null);
+    setSearchMessage('Datos copiados al formulario. Revisa y pulsa «Guardar Cambios» para confirmarlos.');
+  };
 
   const handleChange = (field: string, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -119,6 +161,8 @@ const EditSongDialog: React.FC<EditSongDialogProps> = ({ song, onSongUpdated, ch
           lyrics: formData.lyrics || null,
           category: formData.category,
           cover_image_url: formData.cover_image_url || null,
+          album: formData.album.trim() || null,
+          year: /^\d{4}$/.test(formData.year.trim()) ? Number(formData.year.trim()) : null,
           updated_at: new Date().toISOString()
         })
         .eq('id', song.id);
@@ -152,6 +196,37 @@ const EditSongDialog: React.FC<EditSongDialogProps> = ({ song, onSongUpdated, ch
           <DialogTitle>Editar Canción</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-muted-foreground">
+                Busca el intérprete, el álbum y el año en MusicBrainz. Nada se guarda hasta que lo confirmes.
+              </p>
+              <Button type="button" variant="outline" size="sm" onClick={handleSearchDetails} disabled={isSearching}>
+                {isSearching ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Search className="w-4 h-4 mr-2" />}
+                Buscar datos
+              </Button>
+            </div>
+            {searchMessage && <p className="text-sm" role="status">{searchMessage}</p>}
+            {suggestions && suggestions.length > 0 && (
+              <ul className="space-y-2" aria-label="Sugerencias de MusicBrainz">
+                {suggestions.map((suggestion) => (
+                  <li key={suggestion.id} className="flex items-center justify-between gap-3 rounded-md border border-border bg-background p-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium break-words">{suggestion.artist}</p>
+                      <p className="text-xs text-muted-foreground break-words">
+                        {suggestion.title}
+                        {suggestion.album ? ` · ${suggestion.album}` : ''}
+                        {suggestion.year ? ` · ${suggestion.year}` : ' · año sin confirmar'}
+                      </p>
+                    </div>
+                    <Button type="button" size="sm" variant="secondary" onClick={() => applySuggestion(suggestion)}>
+                      Usar
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="title">Título *</Label>
@@ -168,6 +243,25 @@ const EditSongDialog: React.FC<EditSongDialogProps> = ({ song, onSongUpdated, ch
                 id="artist"
                 value={formData.artist}
                 onChange={(e) => handleChange('artist', e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="album">Álbum</Label>
+              <Input
+                id="album"
+                value={formData.album}
+                onChange={(e) => handleChange('album', e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="year">Año</Label>
+              <Input
+                id="year"
+                inputMode="numeric"
+                maxLength={4}
+                value={formData.year}
+                onChange={(e) => handleChange('year', e.target.value.replace(/\D/g, ''))}
+                placeholder="Ej: 2020"
               />
             </div>
             <div className="space-y-2">
