@@ -1,3 +1,6 @@
+import { FunctionsHttpError } from '@supabase/supabase-js';
+import { supabase } from '@/integrations/supabase/client';
+
 /** Lookup of song details in MusicBrainz (free, no key). Results are only suggestions; nothing is saved by this module. */
 
 export interface SongSuggestion {
@@ -66,10 +69,17 @@ export const parseRecordings = (payload: any): SongSuggestion[] => {
 
 export class SongLookupBusyError extends Error {}
 
-export const searchSongDetails = async (title: string, signal?: AbortSignal): Promise<SongSuggestion[]> => {
+export const searchSongDetails = async (title: string): Promise<SongSuggestion[]> => {
   if (!cleanTitleForSearch(title)) return [];
-  const response = await fetch(buildSearchUrl(title), { headers: { Accept: 'application/json' }, signal });
-  if (response.status === 503 || response.status === 429) throw new SongLookupBusyError('busy');
-  if (!response.ok) throw new Error(`MusicBrainz ${response.status}`);
-  return parseRecordings(await response.json());
+  const { data, error } = await supabase.functions.invoke('musicbrainz-search', { body: { title } });
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const details = await error.context.text();
+      console.error('musicbrainz-search:', details);
+      if (error.context.status === 503 || error.context.status === 429) throw new SongLookupBusyError('busy');
+      if (error.context.status === 403) throw new Error('Solo administradores pueden buscar datos.');
+    }
+    throw error;
+  }
+  return parseRecordings(data);
 };

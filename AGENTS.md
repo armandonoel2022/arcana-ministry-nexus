@@ -6,3 +6,5 @@
 - Read member names, photos, roles and today's leave status through `useMemberDirectory` (RPC `get_member_directory`), and render selectable members with `MemberChoiceCard`; why: hardcoded rosters drifted from the members records and the `members` table is not readable by regular accounts.
 
 - Keep ministry assignments in `member_ministry_roles`, separate from account access roles, and save member details with `save_member_with_roles`; why: multiple ministry functions must not grant privileges or partially overwrite the record.
+
+- Query MusicBrainz through the authenticated musicbrainz-search function, not directly from the browser; why: requests must identify ARCANA with a User-Agent and validate the administrator role.

@@ -1,3 +1,6 @@
+import { vi } from 'vitest';
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: vi.fn() } } }));
+import { canQueryMusicBrainz } from '../../supabase/functions/musicbrainz-search/search';
 import { describe, expect, it } from 'vitest';
 import { buildSearchUrl, cleanTitleForSearch, parseRecordings } from './musicbrainz';
 
@@ -59,5 +62,15 @@ describe('parseRecordings', () => {
 
   it('returns nothing for an unexpected answer', () => {
     expect(parseRecordings({ error: 'busy' })).toEqual([]);
+  });
+});
+
+
+describe('MusicBrainz access', () => {
+  it('only permits administrators whose role was verified', () => {
+    expect(canQueryMusicBrainz(true, false)).toBe(true);
+    expect(canQueryMusicBrainz(false, false)).toBe(false);
+    expect(canQueryMusicBrainz(null, false)).toBe(false);
+    expect(canQueryMusicBrainz(true, true)).toBe(false);
   });
 });

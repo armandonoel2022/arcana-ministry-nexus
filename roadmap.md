@@ -27,7 +27,8 @@
 - [x] Semaphore recognises a director's services even when the agenda spells the name differently.
 - [x] Apply the user's title corrections from the reviewed workbook: 29 identified songs added to the repertoire, 117 existing songs corrected (title/artist), and the 2026 history updated (3 substitutions, 43 songs added); control sheet saved in Files.
 - [ ] Finish the 2026 history: 93 titles still unanswered in the workbook, 11 lists (64 songs) without an assigned service in the agenda, and the unconfirmed replacements — waiting for the user's answers.
-- [ ] Decide whether to add a free song-data lookup (MusicBrainz) for administrators — waiting for the user's answer.
+- [x] Add administrator MusicBrainz lookup with manual confirmation of artist, album and year; 13 tests passed, desktop/mobile checked with simulated answers, invalid session rejected by the deployed function.
+- [ ] Verify a successful MusicBrainz lookup with a real signed-in administrator — blocked because the external service returned 503 during checks and no test session is available for user-managed sign-in.
 - [ ] Attribute loaded history to directors without an ARCANA account (Nicolás, Denny, Eliabi, Guarionex, María) once they register — waiting for those accounts.
 
 - [x] Show 2026 song statistics and contextual semaphore previews in general and hymn catalogs; 42 tests passed and desktop/mobile checked with simulated data.
