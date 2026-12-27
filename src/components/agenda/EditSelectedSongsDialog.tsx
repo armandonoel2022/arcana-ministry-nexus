@@ -3,25 +3,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Music, X, ExternalLink, Trash2 } from "lucide-react";
+import { Music, ExternalLink, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { MUSICAL_KEYS } from '@/utils/musicalKeys';
-
-interface SelectedSong {
-  song_id: string;
-  song_title: string;
-  artist?: string;
-  key_signature?: string;
-  preferred_key?: string;
-  difficulty_level?: number;
-  selected_by_name: string;
-  selected_by?: string;
-  selection_reason?: string;
-  selected_at: string;
-  category?: string;
-}
+import { assignPurpose, loadServiceSongs, moveSong, saveServiceSongs, PURPOSE_LABELS, type ServiceSongItem, type SongPurpose } from '@/lib/serviceSongs';
 
 interface EditSelectedSongsDialogProps {
   serviceId: string;
@@ -38,7 +25,8 @@ export const EditSelectedSongsDialog: React.FC<EditSelectedSongsDialogProps> = (
   onOpenChange,
   onSongsUpdated
 }) => {
-  const [selectedSongs, setSelectedSongs] = useState<SelectedSong[]>([]);
+  const [selectedSongs, setSelectedSongs] = useState<ServiceSongItem[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
 
@@ -51,49 +39,31 @@ export const EditSelectedSongsDialog: React.FC<EditSelectedSongsDialogProps> = (
   const fetchSelectedSongs = async () => {
     try {
       setIsLoading(true);
-      const { data, error } = await supabase
-        .from('service_selected_songs')
-        .select('*')
-        .eq('service_id', serviceId)
-        .order('selected_at', { ascending: false });
-
-      if (error) throw error;
-
-      if (data && data.length > 0) {
-        setSelectedSongs(data as any);
-      } else {
-        // Fallback: si aún no existen registros en song_selections, leer desde service_songs
-        const { data: fallback, error: fbErr } = await supabase
-          .from('service_songs')
-          .select(`
-            song_id,
-            songs ( title, artist, key_signature, difficulty_level, category )
-          `)
-          .eq('service_id', serviceId)
-          .order('song_order', { ascending: true });
-
-        if (!fbErr && fallback) {
-          const mapped = fallback.map((row: any) => ({
-            song_id: row.song_id,
-            song_title: row.songs?.title || 'Canción',
-            artist: row.songs?.artist || undefined,
-            key_signature: row.songs?.key_signature || undefined,
-            difficulty_level: row.songs?.difficulty_level || undefined,
-            selected_by_name: '—',
-            selection_reason: undefined,
-            selected_at: new Date().toISOString(),
-            category: row.songs?.category || undefined,
-          }));
-          setSelectedSongs(mapped);
-        } else {
-          setSelectedSongs([]);
-        }
-      }
+      setSelectedSongs(await loadServiceSongs(serviceId));
     } catch (error) {
       console.error('Error fetching selected songs:', error);
       toast.error('Error al cargar las canciones seleccionadas');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  /** Shows the new list at once, saves it, and reloads the saved list if saving fails. */
+  const applyProgramme = async (next: ServiceSongItem[], successMessage: string) => {
+    if (next === selectedSongs || isSaving) return;
+    setSelectedSongs(next);
+    setIsSaving(true);
+    try {
+      await saveServiceSongs(serviceId, next);
+      setSelectedSongs(next.map((song) => ({ ...song, in_program: true })));
+      toast.success(successMessage);
+      onSongsUpdated?.();
+    } catch (error) {
+      console.error('Error saving service songs:', error);
+      toast.error('No se pudo guardar el cambio. Intenta nuevamente.');
+      await fetchSelectedSongs();
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -211,12 +181,39 @@ export const EditSelectedSongsDialog: React.FC<EditSelectedSongsDialogProps> = (
           </div>
         ) : (
           <div className="space-y-3">
-            {selectedSongs.map((song) => (
+            <p className="text-sm text-muted-foreground">
+              Las canciones aparecen en el orden en que se agregaron. Usa las flechas para cambiar el orden y marca cuál es la de ofrendas.
+            </p>
+            {selectedSongs.map((song, index) => (
               <div
-                key={`${song.song_id}-${song.selected_at}`}
-                className="border rounded-lg p-4 hover:bg-gray-50 transition-colors"
+                key={song.song_id}
+                data-testid={`service-song-${index + 1}`}
+                className={`border rounded-lg p-4 transition-colors ${song.song_purpose === 'offering' ? 'border-yellow-400 bg-yellow-100' : 'hover:bg-gray-50'}`}
               >
                 <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-col items-center gap-1 flex-shrink-0">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8"
+                      disabled={index === 0 || isSaving}
+                      aria-label={`Subir ${song.song_title}`}
+                      onClick={() => applyProgramme(moveSong(selectedSongs, index, -1), 'Orden actualizado')}
+                    >
+                      <ArrowUp className="w-4 h-4" />
+                    </Button>
+                    <span className="text-sm font-bold tabular-nums">{index + 1}</span>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8"
+                      disabled={index === selectedSongs.length - 1 || isSaving}
+                      aria-label={`Bajar ${song.song_title}`}
+                      onClick={() => applyProgramme(moveSong(selectedSongs, index, 1), 'Orden actualizado')}
+                    >
+                      <ArrowDown className="w-4 h-4" />
+                    </Button>
+                  </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-2">
                       <button
@@ -257,6 +254,28 @@ export const EditSelectedSongsDialog: React.FC<EditSelectedSongsDialogProps> = (
                             orig: {song.key_signature || 'G'}
                           </Badge>
                         )}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-xs text-muted-foreground">Momento:</span>
+                        <Select
+                          value={song.song_purpose}
+                          disabled={isSaving}
+                          onValueChange={(val) => applyProgramme(
+                            assignPurpose(selectedSongs, song.song_id, val as SongPurpose),
+                            `"${song.song_title}": ${PURPOSE_LABELS[val as SongPurpose]}`,
+                          )}
+                        >
+                          <SelectTrigger className="h-7 w-40 text-xs" aria-label={`Momento de ${song.song_title}`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(Object.keys(PURPOSE_LABELS) as SongPurpose[]).map((purpose) => (
+                              <SelectItem key={purpose} value={purpose} className="text-xs">
+                                {PURPOSE_LABELS[purpose]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                       {song.difficulty_level && (
                         <Badge className={`text-xs ${getDifficultyColor(song.difficulty_level)}`}>

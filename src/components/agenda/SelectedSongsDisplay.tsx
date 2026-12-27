@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Music, User, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { loadServiceSongs, PURPOSE_LABELS, type SongPurpose } from "@/lib/serviceSongs";
 
 interface SelectedSong {
   service_id: string;
@@ -19,6 +20,7 @@ interface SelectedSong {
   selected_at: string;
   service_title: string;
   service_date: string;
+  song_purpose?: SongPurpose;
 }
 
 interface SelectedSongsDisplayProps {
@@ -41,45 +43,7 @@ const SelectedSongsDisplay: React.FC<SelectedSongsDisplayProps> = ({
 
   const fetchSelectedSongs = async () => {
     try {
-      const { data, error } = await supabase
-        .from('service_selected_songs')
-        .select('*')
-        .eq('service_id', serviceId)
-        .order('selected_at', { ascending: false });
-
-      if (error) throw error;
-
-      if (data && data.length > 0) {
-        setSelectedSongs(data as any);
-      } else {
-        // Fallback: si aún no existen registros en song_selections, leer desde service_songs
-        const { data: fallback, error: fbErr } = await supabase
-          .from('service_songs')
-          .select(`
-            song_id,
-            songs ( title, artist, key_signature, difficulty_level )
-          `)
-          .eq('service_id', serviceId)
-          .order('song_order', { ascending: true });
-
-        if (!fbErr && fallback) {
-          const mapped = fallback.map((row: any) => ({
-            service_id: serviceId,
-            song_id: row.song_id,
-            song_title: row.songs?.title || 'Canción',
-            artist: row.songs?.artist || undefined,
-            key_signature: row.songs?.key_signature || undefined,
-            difficulty_level: row.songs?.difficulty_level || undefined,
-            selected_by_name: '—',
-            selected_at: new Date().toISOString(),
-            service_title: serviceTitle,
-            service_date: new Date().toISOString(),
-          }));
-          setSelectedSongs(mapped);
-        } else {
-          setSelectedSongs([]);
-        }
-      }
+      setSelectedSongs(await loadServiceSongs(serviceId) as any);
     } catch (error) {
       console.error('Error fetching selected songs:', error);
       if (!compact) {
@@ -134,7 +98,12 @@ const SelectedSongsDisplay: React.FC<SelectedSongsDisplayProps> = ({
     return (
       <div className="space-y-1">
         {selectedSongs.map((song, index) => (
-          <div key={`${song.service_id}-${song.song_id}-${index}`} className="flex items-center gap-1 text-sm">
+          <div
+            key={`${song.service_id}-${song.song_id}-${index}`}
+            className={`flex items-center gap-1 text-sm ${song.song_purpose === 'offering' ? 'rounded bg-yellow-200 px-1 text-yellow-950' : ''}`}
+            title={song.song_purpose === 'offering' ? 'Canción de ofrendas' : undefined}
+          >
+            <span className="w-4 shrink-0 text-xs font-semibold tabular-nums">{index + 1}.</span>
             <Music className="w-3 h-3 text-blue-600" />
             <span className="truncate max-w-32 font-medium">
               {song.song_title}
@@ -160,11 +129,19 @@ const SelectedSongsDisplay: React.FC<SelectedSongsDisplayProps> = ({
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          {selectedSongs.map((song) => (
-            <div key={`${song.service_id}-${song.song_id}`} className="border rounded-lg p-4">
+          {selectedSongs.map((song, index) => (
+            <div
+              key={`${song.service_id}-${song.song_id}`}
+              className={`border rounded-lg p-4 ${song.song_purpose === 'offering' ? 'border-yellow-400 bg-yellow-100' : ''}`}
+            >
               <div className="flex justify-between items-start mb-2">
                 <div>
-                  <h4 className="font-semibold text-lg">{song.song_title}</h4>
+                  <h4 className="font-semibold text-lg">{index + 1}. {song.song_title}</h4>
+                  {song.song_purpose && song.song_purpose !== 'worship' && (
+                    <Badge className={`mt-1 text-xs ${song.song_purpose === 'offering' ? 'bg-yellow-400 text-yellow-950 hover:bg-yellow-400' : 'bg-purple-100 text-purple-800 hover:bg-purple-100'}`}>
+                      {PURPOSE_LABELS[song.song_purpose]}
+                    </Badge>
+                  )}
                   {song.artist && (
                     <div className="flex items-center text-sm text-gray-600 mt-1">
                       <User className="w-3 h-3 mr-1" />

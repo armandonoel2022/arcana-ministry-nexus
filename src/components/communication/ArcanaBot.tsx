@@ -1419,6 +1419,7 @@ export class ArcanaBot {
           .from("service_songs")
           .select("song_purpose, songs(title)")
           .eq("service_id", service.id)
+          .order("song_order", { ascending: true })
           .order("created_at", { ascending: true });
 
         if (svcSongs && svcSongs.length > 0) {
