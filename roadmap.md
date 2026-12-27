@@ -36,3 +36,5 @@
 
 - [x] Agenda creation offers active directors from ministry roles and previews only the unsaved service, without creating notifications.
 - [x] Special services show their saved group roster and selected director; explicit Todos participation is saved separately and shows a banner without voice photos. Preview and save tests passed with simulated data.
+
+- [ ] Service songs keep the order they were added (first added first), the order can be changed, and the offering song shows in yellow.

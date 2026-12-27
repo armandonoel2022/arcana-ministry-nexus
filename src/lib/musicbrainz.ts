@@ -81,5 +81,7 @@ export const searchSongDetails = async (title: string): Promise<SongSuggestion[]
     }
     throw error;
   }
+  if (data?.busy) throw new SongLookupBusyError('busy');
+  if (data?.unavailable) throw new Error('unavailable');
   return parseRecordings(data);
 };

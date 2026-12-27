@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: vi.fn() } } }));
-import { canQueryMusicBrainz } from '../../supabase/functions/musicbrainz-search/search';
+import { canQueryMusicBrainz, shouldRetry } from '../../supabase/functions/musicbrainz-search/search';
 import { describe, expect, it } from 'vitest';
 import { buildSearchUrl, cleanTitleForSearch, parseRecordings } from './musicbrainz';
 
@@ -72,5 +72,13 @@ describe('MusicBrainz access', () => {
     expect(canQueryMusicBrainz(false, false)).toBe(false);
     expect(canQueryMusicBrainz(null, false)).toBe(false);
     expect(canQueryMusicBrainz(true, true)).toBe(false);
+  });
+});
+
+describe('shouldRetry', () => {
+  it('retries only when MusicBrainz is busy', () => {
+    expect(shouldRetry(503)).toBe(true);
+    expect(shouldRetry(429)).toBe(true);
+    expect(shouldRetry(400)).toBe(false);
   });
 });

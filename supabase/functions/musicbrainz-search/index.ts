@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
-import { canQueryMusicBrainz, musicBrainzUrl } from './search.ts';
+import { canQueryMusicBrainz, musicBrainzUrl, shouldRetry } from './search.ts';
 
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -24,18 +24,25 @@ Deno.serve(async (req) => {
     if (!canQueryMusicBrainz(admin, Boolean(roleError))) return respond({ error: 'Solo administradores pueden buscar datos' }, 403);
     const parsed = bodySchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return respond({ error: 'Revisa el título de la canción', details: parsed.error.flatten().fieldErrors }, 400);
-    const response = await fetch(musicBrainzUrl(parsed.data.title), {
-      headers: { Accept: 'application/json', 'User-Agent': 'ARCANA-ADN/1.0 (https://adn.arcanacore.org)' },
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!response.ok) {
-      const details = await response.text();
-      console.error(`MusicBrainz [${response.status}]: ${details}`);
-      return respond({ error: 'MusicBrainz no está disponible', status: response.status, details }, response.status);
+    // MusicBrainz often answers "busy" for a moment: retry briefly, then report it as a normal answer.
+    let response: Response | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
+      response = await fetch(musicBrainzUrl(parsed.data.title), {
+        headers: { Accept: 'application/json', 'User-Agent': 'ARCANA-ADN/1.0 (https://adn.arcanacore.org)' },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!shouldRetry(response.status)) break;
+      await response.body?.cancel();
+    }
+    if (!response || !response.ok) {
+      const status = response?.status ?? 0;
+      console.warn(`MusicBrainz [${status}] after retries`);
+      return respond({ recordings: [], busy: shouldRetry(status), unavailable: !shouldRetry(status) });
     }
     return respond(await response.json());
   } catch (error) {
     console.error('musicbrainz-search:', error instanceof Error ? error.message : 'unknown');
-    return respond({ error: 'No se pudo consultar MusicBrainz. Intenta de nuevo.' }, 502);
+    return respond({ recordings: [], unavailable: true });
   }
 });
